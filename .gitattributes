@@ -1,0 +1,13 @@
+# 统一按 LF 存储：src/Whiteboard.html 是 2MB 单文件，
+# 一旦被转成 CRLF，check-syntax.js 的字符数校验会直接失败（历史上踩过一次）。
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.ttf binary

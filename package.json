@@ -1,0 +1,65 @@
+{
+  "name": "zcl-whiteboard",
+  "version": "1.4.146",
+  "description": "ZCL Whiteboard —— 无限画布手写白板（SVG / PDF / Word / PPT 导入，墨迹可回环编辑）",
+  "author": "ZCL",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0",
+    "pngjs": "^7.0.0",
+    "playwright-core": "^1.64.1"
+  },
+  "build": {
+    "appId": "com.zcl.whiteboard",
+    "productName": "ZCL Whiteboard",
+    "copyright": "Copyright © 2026 ZCL",
+    "directories": {
+      "app": "src",
+      "output": "dist"
+    },
+    "asar": false,
+    "compression": "normal",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/icon.ico",
+      "artifactName": "ZCL-Whiteboard-Setup-x64-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZCL Whiteboard",
+      "installerIcon": "src/icon.ico",
+      "uninstallerIcon": "src/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "differentialPackage": false
+    },
+    "fileAssociations": [
+      {
+        "ext": "zclboard",
+        "name": "ZCL Whiteboard 白板存档",
+        "description": "ZCL 白板存档（可再用本程序打开编辑）",
+        "icon": "src/icon.ico",
+        "role": "Editor"
+      }
+    ]
+  },
+  "repository": "https://github.com/Tim-Zhan/zcl-whiteboard"
+}

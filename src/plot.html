@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>函数绘制器 — ZCL 白板</title>
+<link rel="stylesheet" href="mathlive/mathlive-static.css">
+<link rel="stylesheet" href="mathlive/mathlive-fonts.css">
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --line:#e2e5ea; --ink:#1f2329; --dim:#6b7280;
+  --accent:#2f6fed; --accent-d:#2559c9; --ok:#0f9d58; --warn:#c2410c; --err:#c0392b;
+  /* 计算器面板配色（对齐卡西欧 fx-991 的深灰机身 + 三色字标） */
+  --casio-bg:#3b414a; --casio-key:#586170; --casio-key-d:#4a525f;
+  --casio-shift:#e0a92a; --casio-alpha:#d2483c;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font:13px/1.5 "Microsoft YaHei UI","Microsoft YaHei",Segoe UI,sans-serif;
+  color:var(--ink); background:var(--bg); display:flex; flex-direction:column; overflow:hidden;
+  -webkit-user-select:none; user-select:none;
+}
+#bar{
+  flex:0 0 44px; display:flex; align-items:center; gap:10px; padding:0 12px;
+  background:var(--panel); border-bottom:1px solid var(--line);
+}
+#bar .brand{font-weight:500; font-size:14px}
+#bar .sp{flex:1}
+#bar label{color:var(--dim); display:flex; align-items:center; gap:6px}
+select#scale-sel{
+  font:inherit; padding:3px 6px; border:1px solid var(--line); border-radius:6px;
+  background:#fff; color:var(--ink);
+}
+button{
+  font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:7px;
+  background:#fff; color:var(--ink); cursor:pointer;
+}
+button:hover{background:#f0f3f8}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+button.primary:hover{background:var(--accent-d)}
+button.mini{padding:1px 8px; font-size:11px; border-radius:6px; margin-left:auto}
+main{flex:1; display:flex; min-height:0}
+#side{
+  flex:0 0 408px; overflow:hidden; padding:10px; background:var(--panel);
+  border-right:1px solid var(--line); display:flex; flex-direction:column; gap:7px;
+}
+/* 1.4.63：侧栏分两区 —— 上区（表达式 + 书写 + 已绘制）可滚，下区（卡西欧键盘）钉在底部。
+   不这么分，键盘在 1280×900 里会被挤到窗口外面、底部两行永远点不到。 */
+#side-scroll{
+  flex:1 1 auto; min-height:0; overflow-y:auto; padding-right:1px;
+  display:flex; flex-direction:column; gap:7px;
+}
+#side > section{flex:0 0 auto}
+#side section{display:flex; flex-direction:column; gap:5px}
+#side h3{
+  margin:0; font-size:12px; font-weight:500; color:var(--dim); letter-spacing:.02em;
+  display:flex; align-items:center; gap:6px;
+}
+#side h3 .sub{font-weight:400; color:#9aa3af; font-size:11px}
+.row{display:flex; gap:6px; align-items:center}
+.sp{flex:1}
+.chk{font-size:11px; color:var(--dim); display:flex; align-items:center; gap:4px; cursor:pointer}
+
+/* ── 表达式：2D 数学输入（MathLive），看起来像计算器的显示屏 ── */
+#mf-wrap{
+  border:1px solid var(--line); border-radius:9px; background:#fbfcfd; padding:2px 6px;
+  box-shadow:inset 0 1px 3px rgba(15,25,45,.05);
+}
+math-field#in-expr{
+  display:block; width:100%; min-height:48px; font-size:23px; padding:6px 6px;
+  border:none; outline:none; background:transparent; color:#12203a;
+  --caret-color:#2f6fed; --selection-background-color:#cfe0ff;
+  --contains-highlight-background-color:#eef3ff;
+}
+math-field#in-expr::part(menu-toggle){display:none}
+math-field#in-expr:focus{outline:none}
+#expr-equiv{
+  font:11px/1.4 Consolas,monospace; color:#9aa3af; max-width:190px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+/* ── 函数列表：每行都是 2D 排版；来自手写的还带一张笔迹缩略图 ── */
+#fn-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
+#fn-list li{
+  display:flex; align-items:center; gap:8px; padding:4px 6px; border:1px solid var(--line);
+  border-radius:8px; background:#fafbfc;
+}
+#fn-list .dot{flex:0 0 10px; height:10px; border-radius:50%}
+#fn-list .thumb{
+  flex:0 0 auto; height:30px; max-width:74px; border:1px solid #e6e9ef; border-radius:5px;
+  background:#fff; object-fit:contain;
+}
+#fn-list .ex{flex:1; min-width:0; overflow:hidden; display:flex; align-items:center; font-size:15px}
+#fn-list .ex .ml-static{font-size:15px; white-space:nowrap}
+#fn-list .ex.off{opacity:.38; text-decoration:line-through}
+#fn-list .glyph{
+  border:none; background:none; padding:0 4px; color:var(--dim); font-size:14px; cursor:pointer;
+}
+#fn-list .glyph:hover{color:var(--err)}
+#fn-empty{font-size:12px; color:#b3b9c4}
+
+/* ── 手写区（1.4.63：默认 240px，可拖动拉高、可「放大」全屏写） ── */
+#ink-wrap{
+  position:relative; border:1px solid var(--line); border-radius:9px; background:#fff; overflow:hidden;
+  height:240px;
+}
+#ink{display:block; width:100%; height:100%; touch-action:none; cursor:crosshair}
+/* 书写区空着时给一句话 —— 否则第一次打开就是一块白板 */
+#ink-ph{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  text-align:center; font-size:12px; line-height:1.8; color:#b3b9c4;
+  pointer-events:none; -webkit-user-select:none; user-select:none;
+}
+/* 淡淡的横线提示"一行一个公式"，也帮着把字写在同一水平线上 */
+#ink-baseline{position:absolute; inset:0; pointer-events:none; opacity:.5}
+#ink-resize{
+  height:7px; margin:-4px 0 -3px; cursor:ns-resize; display:flex; align-items:center;
+  justify-content:center;
+}
+#ink-resize::before{
+  content:""; width:44px; height:3px; border-radius:2px; background:#d7dbe2;
+}
+#ink-resize:hover::before{background:#b9c0cb}
+body.ink-big #ink-veil{display:block}
+#ink-veil{
+  display:none; position:fixed; inset:0; background:rgba(23,30,44,.42); z-index:60;
+}
+body.ink-big #ink-wrap{
+  position:fixed; left:6vw; top:8vh; width:88vw; height:70vh; z-index:61;
+  box-shadow:0 18px 50px rgba(9,20,40,.35); border-color:#8aa4d8;
+}
+body.ink-big #ink-bar{
+  position:fixed; left:6vw; width:88vw; top:calc(8vh + 70vh + 10px); z-index:61;
+  display:flex; gap:8px; align-items:center;
+  background:rgba(255,255,255,.97); border:1px solid var(--line);
+  border-radius:10px; padding:7px 10px; box-shadow:0 6px 18px rgba(9,20,40,.18);
+}
+body.ink-big #ink-bar .sp{flex:1}
+body.ink-big #ink-bar button{min-width:78px}
+#ink-bar{display:none}
+#recog-out{display:flex; flex-direction:column; gap:6px}
+#recog-out:empty{display:none}
+/* 兜底逐字识别用的小方块（模型不可用时的降级界面） */
+#recog-out .row{display:flex; flex-wrap:wrap; gap:5px; align-items:center}
+.chip{
+  border:1px solid var(--line); border-radius:6px; background:#fff; padding:2px 7px;
+  font:14px/1.5 Consolas,monospace; cursor:pointer; min-width:22px; text-align:center;
+}
+.chip.unc{border-color:#f0b37e; background:#fff7ed}
+.chip:hover{background:#eef3ff}
+
+/* 识别候选卡：每张都是 2D 排版，点一下就采用 */
+.cand{
+  display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+  padding:6px 9px; border:1px solid #d9e3f5; border-radius:8px; background:#f7faff; cursor:pointer;
+}
+.cand:hover{background:#eef4ff; border-color:#b9cdf2}
+.cand.best{border-color:#2f6fed; background:#eef4ff}
+.cand .idx{
+  flex:0 0 18px; height:18px; border-radius:50%; background:#2f6fed; color:#fff;
+  font:11px/18px Consolas,monospace; text-align:center;
+}
+.cand .body{flex:1; min-width:0}
+.cand .body .ml-static{font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
+.cand .note{font:11px/1.4 "Microsoft YaHei UI",sans-serif; color:#9a6a00; white-space:nowrap}
+.cand .raw{font:10px/1.3 Consolas,monospace; color:#aeb6c2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#recog-head{display:flex; align-items:center; gap:6px; font:11px/1.5 "Microsoft YaHei UI",sans-serif; color:var(--dim)}
+#recog-head .tag{
+  padding:0 6px; border-radius:5px; background:#eef3ff; color:#2f6fed; font-size:10px;
+}
+#recog-head .tag.warn{background:#fff5e6; color:#b45309}
+.hint{margin:0; font-size:12px; line-height:1.6; color:var(--dim); min-height:34px}
+.hint.err{color:var(--err)}
+.hint.ok{color:var(--ok)}
+
+/* ── 卡西欧真机键盘（1.4.64）─────────────────────────────────────────
+   机身、键帽、丝印全部来自 casio/fx991cnx|fx991cncw/interface.png（模拟器那两张
+   皮肤本身），这里只做三件事：裁到键盘区、按图片比例缩放、在键帽上铺透明热区。 */
+#casio{
+  display:flex; flex-direction:column; gap:6px; padding:0;
+  background:transparent; border-radius:10px; box-shadow:none;
+}
+#casio-screen{
+  background:#dfe7dc; border-radius:6px; padding:3px 8px; min-height:22px;
+  font:12px/1.6 Consolas,monospace; color:#2b3a2b; letter-spacing:.02em;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.18);
+}
+#casio-screen .flag{color:#8a7a2a; font-weight:700; margin-right:6px}
+#casio-body{
+  position:relative; width:100%; max-width:298px; margin:0 auto; overflow:hidden; border-radius:9px;
+  box-shadow:0 2px 8px rgba(20,28,44,.22);
+}
+#casio-face{
+  position:absolute; left:0; width:100%; height:auto;
+  pointer-events:none; user-select:none; -webkit-user-drag:none;
+}
+#kb{position:absolute; inset:0}
+/* 热区完全透明：用户看到的键帽是图片里的那一个，hover 才描一圈浅蓝 */
+#kb .key{
+  position:absolute; padding:0; margin:0; border:none; border-radius:5px;
+  background:transparent; cursor:pointer; font-size:0; color:transparent;
+  transition:background .06s linear;
+}
+#kb .key:hover{background:rgba(120,180,255,.30); box-shadow:inset 0 0 0 1px rgba(120,180,255,.9)}
+#kb .key:active{background:rgba(120,180,255,.55)}
+#kb .key.on{background:rgba(242,193,78,.38); box-shadow:inset 0 0 0 2px #e0a92a}
+#kb .key .s2{display:none}   /* SHIFT 黄字已经印在真机图上了 */
+#casio-screen{max-width:298px; margin:0 auto;}
+#casio-foot{max-width:298px; margin:0 auto; display:flex; align-items:center; gap:6px; font-size:11px; color:var(--dim)}
+#casio-foot #casio-note{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#casio-foot select{padding:1px 4px; font-size:11px; border:1px solid var(--line); border-radius:5px; background:#fff}
+
+#stage{flex:1; position:relative; min-width:0; background:#fff; overflow:hidden}
+#plot{position:absolute; inset:0}
+#plot svg{display:block}
+#readout{
+  position:absolute; left:10px; bottom:10px; padding:3px 9px; border-radius:7px;
+  background:rgba(255,255,255,.92); border:1px solid var(--line); color:var(--dim);
+  font:12px/1.6 Consolas,monospace; pointer-events:none;
+}
+#zoombar{
+  position:absolute; right:12px; bottom:12px; display:flex; gap:6px;
+  background:rgba(255,255,255,.94); border:1px solid var(--line); border-radius:9px; padding:5px;
+}
+#zoombar button{min-width:34px; padding:4px 8px; border:none; background:#f2f4f8}
+#zoombar button:hover{background:#e4e9f2}
+</style>
+</head>
+<body>
+<header id="bar">
+  <span class="brand">函数绘制器</span>
+  <span class="sp"></span>
+  <label>输出倍率
+    <select id="scale-sel">
+      <option value="1">1×</option>
+      <option value="2" selected>2×</option>
+      <option value="3">3×</option>
+    </select>
+  </label>
+  <button id="btn-copy">复制图片</button>
+  <button id="btn-insert" class="primary">插入到白板</button>
+</header>
+<main>
+  <aside id="side">
+    <section>
+      <h3>函数表达式 <span class="sub">2D 排版 · 平方/分数/根号都是写出来的样子</span></h3>
+      <div id="mf-wrap"><math-field id="in-expr"></math-field></div>
+      <div class="row">
+        <button id="btn-add" class="primary">绘制</button>
+        <button id="btn-clear-expr">清空</button>
+        <span id="expr-equiv"></span>
+      </div>
+    </section>
+
+    <div id="side-scroll">
+    <section>
+      <h3>手写公式
+        <span id="ink-size" class="sub"></span>
+        <button id="btn-ink-big" class="mini" title="把书写区放大到整屏（Esc 退出）">放大写</button>
+      </h3>
+      <div id="ink-wrap">
+        <canvas id="ink"></canvas>
+        <canvas id="ink-baseline"></canvas>
+        <div id="ink-ph">在这里手写公式<br>写大一点更准，一行写一个</div>
+      </div>
+      <div id="ink-resize" title="拖动调整书写区高度（双击恢复）"></div>
+      <div class="row">
+        <button id="btn-recog">识别</button>
+        <button id="btn-inkundo">撤一笔</button>
+        <button id="btn-inkclear">清空</button>
+        <span class="sp"></span>
+        <label class="chk"><input type="checkbox" id="ink-auto" checked>停笔自动识别</label>
+      </div>
+      <div id="recog-out"></div>
+    </section>
+
+    <section>
+      <h3>已绘制 <span class="sub">点公式可回填修改</span></h3>
+      <ul id="fn-list"></ul>
+      <div id="fn-empty">还没有曲线 —— 上面写一条，或直接用下面的键盘。</div>
+    </section>
+
+    <p id="hint" class="hint">滚轮缩放坐标轴 · 按住左键拖动平移 · 双击复位</p>
+    </div><!-- /#side-scroll -->
+
+    <section>
+      <h3>计算器键盘 <span class="sub">SHIFT=黄字</span></h3>
+      <div id="casio">
+        <div id="casio-screen"><span class="flag" id="casio-flag"></span><span id="casio-line"></span></div>
+        <div id="casio-body">
+          <img id="casio-face" alt="CASIO">
+          <div id="kb"></div>
+        </div>
+        <div id="casio-foot">
+          <span id="casio-note">真机皮肤</span>
+          <select id="casio-model" title="切换机型皮肤">
+            <option value="x">fx-991CN X</option>
+            <option value="cw">fx-991CN CW</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <div id="stage">
+    <div id="plot"></div>
+    <div id="readout">x = —，y = —</div>
+    <div id="zoombar">
+      <button data-z="in" title="放大">＋</button>
+      <button data-z="out" title="缩小">－</button>
+      <button data-z="reset" title="复位">复位</button>
+    </div>
+  </div>
+</main>
+<div id="ink-veil"></div>
+<div id="ink-bar">
+  <button id="btn-recog2" class="primary">识别</button>
+  <button id="btn-inkundo2">撤一笔</button>
+  <button id="btn-inkclear2">清空</button>
+  <span class="sp"></span>
+  <button id="btn-ink-big2">退出放大</button>
+</div>
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/function-plot.js"></script>
+<!-- 1.4.62 手写公式识别（ink-on / CoMER）：ES module + ONNX Runtime Web。
+     importmap 必须在任何 module script 之前，且页面要由 wbapp:// 加载 ——
+     file:// 下 fetch 模型与 wasm 会被 CORS 直接拒。见 main.js 的 WBAPP。 -->
+<script type="importmap">
+{"imports":{"onnxruntime-web":"./ink/ort/ort.wasm.bundle.min.mjs"}}
+</script>
+<script src="plotink.js" defer></script>
+<script src="plot.js" defer></script>
+<script type="module" src="inkbridge.js"></script>
+<script type="module" src="plotmath.js"></script>
+</body>
+</html>
