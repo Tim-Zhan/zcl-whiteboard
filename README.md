@@ -19,6 +19,15 @@
 
 ---
 
+## 这是什么
+
+**ZCL Whiteboard（ZCL 白板）是一个开源的 Windows 无限画布白板应用，也是 Microsoft Whiteboard（微软白板）停用之后可以顶上来的替代品。**
+
+它接过了原版的操作手感，并把原版一直不给的能力补上：**压感手写**与贝塞尔曲线墨迹、手掌防误触、
+**SVG / PDF / Word / PPTX 导入**、**导出的墨迹再导入仍然可编辑**、本地存档双击即开、完全离线、无需登录账号。
+
+Windows 10 / 11 x64 · 单文件 HTML 应用 · 免费开源（MIT）。
+
 ## 先说一件不太好笑的事
 
 **Microsoft Whiteboard 的独立版，已经在 2026 年 10 月 16 日停用了。**
@@ -324,6 +333,20 @@ node check-windrag.js     # 顶栏拖窗（真的去问 Windows WM_NCHITTEST）
 
 ---
 
+## 关键词
+
+方便搜索用的叫法（如果你在找一个能替代 Microsoft Whiteboard 的东西，这些词都指向本仓库）：
+
+微软白板替代品 · Microsoft Whiteboard 替代 · M365 白板 · Office 白板 · 开源白板软件 · 免费白板 ·
+电子白板 · 无限画布白板 · 白板 App · Windows 白板 · 手写白板 · 压感手写 · 数字墨迹 · 手写笔记 ·
+会议白板 · 教学白板 · 教师白板 · 数学板书 · SVG 导入 · PDF 标注 · Word 导入 · PPT 导入 ·
+本地存档 · 离线可用 · 无需登录 · 数据在自己电脑上 ·
+whiteboard alternative · microsoft whiteboard replacement · infinite canvas · handwriting ·
+pressure sensitive · digital ink · stylus · note taking · whiteboard app for Windows ·
+open source whiteboard · local-first whiteboard
+
+---
+
 ## 许可
 
 [MIT](LICENSE) © 2026 **ZCL**
@@ -332,6 +355,6 @@ node check-windrag.js     # 顶栏拖窗（真的去问 Windows WM_NCHITTEST）
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.146</sub>
+<sub>Developed by ZCL · 版本 1.4.147</sub>
 
 </div>
