@@ -1,7 +1,7 @@
 {
   "name": "zcl-whiteboard",
   "version": "1.4.157",
-  "description": "ZCL Whiteboard —— 无限画布手写白板（SVG / PDF / Word / PPT 导入，墨迹可回环编辑）",
+  "description": "Microsoft Whiteboard 平替：永久免费实时白板，压感手写、多人协作、Windows/Android 双端同步，离线可用。",
   "author": "ZCL",
   "license": "MIT",
   "main": "src/main.js",
