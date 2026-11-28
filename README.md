@@ -7,6 +7,7 @@
 原生 Windows 桌面应用 · 无限画布 · 压感手写 · SVG / PDF / Word / PPT 导入 · **导出的墨迹还能改**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#跑起来)
+[![Android](https://img.shields.io/badge/Android-1.0.6%20APK-3DDC84?style=flat-square)](#安卓版和-Windows-是同一套功能)
 [![Single File](https://img.shields.io/badge/App-1%20HTML%20file-8b5cf6?style=flat-square)](#一个文件就是整个应用)
 [![Pressure](https://img.shields.io/badge/压感-贝塞尔墨迹-e11d48?style=flat-square)](#特色功能)
 [![Roundtrip](https://img.shields.io/badge/导出-可回环编辑-2ea44f?style=flat-square)](#三件原版做不到的事)
@@ -27,6 +28,17 @@
 **SVG / PDF / Word / PPTX 导入**、**导出的墨迹再导入仍然可编辑**、本地存档双击即开、完全离线、无需登录账号。
 
 Windows 10 / 11 x64 · 单文件 HTML 应用 · 免费开源（MIT）。
+
+## 安卓版和 Windows 是同一套功能
+
+安卓版不是缩水版，页面与 Windows 版同源（同一份 `Whiteboard.html` + 同一套原生桥接口）：
+
+- **手写、墨迹、擦除、套索、图形/公式识别、函数绘制器、计算器**与桌面一致；计算器跑的是**同一颗卡西欧真固件**（同源内核编译成 wasm，对比度补丁也与桌面相同），不是自己画的仿制品。
+- **云端备份四家通用**：WebDAV / 123 云盘 / 阿里云盘 / 夸克网盘。安卓用网页登录窗口抓网页端正在用的令牌，不存明文密码。目录结构（`ZCL-Whiteboard-Backup/...`）、内容指纹、历史版本、回收站与桌面**逐字节同口径**，所以同一网盘账号下 Windows 写、安卓读（或反过来）都能直接接着用。
+- **双端实时协作**：房间号即连，两端走同一套 WebRTC DataChannel + 加密信令，密钥/房间名/密文布局逐字节兼容；局域网内直连，跨网自动走公网信令。
+- Windows 安装包在 Releases 的 `v1.4.157`，安卓包在同一页的 `ZCL-Whiteboard-Android-1.0.6-debug.apk`。
+
+平台差异只有两处，不是功能缺失：安卓没有局域网扫描（协作自动转公网信令），也没有 Win32 窗口聚焦能力；此外百度网盘**两端都未联调**，不在可用列表里。
 
 ## 先说一件不太好笑的事
 
@@ -339,7 +351,8 @@ node check-windrag.js     # 顶栏拖窗（真的去问 Windows WM_NCHITTEST）
 
 ## 也说点实话
 
-- 主要面向 **Windows**（安装包、文件关联、窗口拖拽都是 Windows 优先），其他平台要自己 `npm start`。
+- 桌面安装包是 Windows x64；**安卓版已在 Releases 提供 APK**，iOS 需要 Mac + Xcode 才能签包，当前不出包。
+- 安卓版云备份支持 WebDAV / 123 / 阿里 / 夸克；百度网盘两端都未联调。安卓没有局域网发现，协作自动转公网信令。
 - **协作是 1.4.148 才有的，而且是点对点。** 同一网段直接连，跨网才用信令服务器做牵线（只转发握手，不存你的板）。所以它不需要账号，也没有"服务一停，板就没了"的问题——代价是没有云端历史版本，也没有跨时区的长时间会话托管。
 - 极端巨大的板子（十万级对象）仍然吃内存：分带绘制保得住**拖动**，保不住**全览导出**。
 - 手写公式识别需要额外模型，安装包里没带。
