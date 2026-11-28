@@ -683,12 +683,16 @@ function cloudSaveCfg(patch) {
     fs.writeFileSync(CLOUD_CONF_FILE(), JSON.stringify(out, null, 1), "utf-8");
   } catch (e) { return { ok: false, err: String((e && e.message) || e) }; }
   cloudCfgCache = next;
+  /* 配置一变就重建托盘菜单：登录/换渠道/退出/改地址都要让那两项的亮灭立刻跟上，
+     否则菜单状态冻结在启动那一刻（用户配好了网盘，右键一看还是灰的 —— 1.4.157 修的正是这个）。 */
+  try { refreshTrayMenu(); } catch (e) { }
   return { ok: true, encrypted: !!passEnc };
 }
 
 function cloudForget() {
   cloudCfgCache = null;
   try { fs.unlinkSync(CLOUD_CONF_FILE()); } catch (e) { }
+  try { refreshTrayMenu(); } catch (e) { }
 }
 
 /* ── WebDAV 底层 ──────────────────────────────────────────────────────────
@@ -4160,6 +4164,7 @@ function hideToTray() {
      所以这里也发一次同样的通知：不拦、不等、不阻塞隐藏，页面自己跑去备份。
      （回执进来时 _quitBkTried 是 false，那个 handler 会直接 return，不会误退出。） */
   if (quitBackupWanted()) {
+    _lastQuitBkAt = Date.now();        /* 去重：随后右键"退出"不会再跑一遍 */
     try { win.webContents.send("cloud:quit-backup"); } catch (e) { }
   }
   /* 只提示第一次：第二次点 X 用户已经知道它去哪了 */
@@ -4184,25 +4189,122 @@ function hideToTray() {
    ⚠ 强拆丢掉的只是 beforeunload 那份"崩溃恢复快照"——它在 will-quit 里本来就会被删
      （正常退出 = 内容早已由 1.5s 防抖的 saveAll 写进 IDB），所以不会丢用户内容。 */
 let _quitting = false;
+/* ══════════ 1.4.156：托盘退出不备份的真根因 ══════════
+   旧实现的 hard() 是**先 `w.destroy()` 再 `app.quit()`**。等 before-quit 跑起来，
+   getAllWindows() 已经是空数组 ⇒ 直接走 go() 退出，"关闭软件时备份"一次都没发出去。
+   用户看到的正是"只能右键托盘退出，而且它并没自动备份"。
+   新顺序：flush 内容 → app.quit()（让 before-quit 拿到**活着的**窗口去发备份通知）
+   → 页面回执 → 自然退出。destroy() 只留作超时兜底，而且要比备份超时（9s）等得更久。 */
 function quitApp() {
   if (_quitting) return;
   _quitting = true;
   quitForReal = true;                 /* 先放行 close，后面 app.quit() 才关得掉窗口 */
   const w = (win && !win.isDestroyed()) ? win : null;
-  const hard = () => {
+
+  const hardQuit = () => {
     try { if (w && !w.isDestroyed()) w.destroy(); } catch (e) { }
     try { app.quit(); } catch (e) { }
   };
+
   if (!w) { try { app.quit(); } catch (e) { } return; }
+
+  const wantsBk = quitBackupWanted(false);
   let done = false;
-  const finish = () => { if (done) return; done = true; clearTimeout(timer); hard(); };
-  /* 600ms 拿不到回应（渲染进程可能被冻住）就直接强拆，绝不卡在退出上 */
-  const timer = setTimeout(finish, 600);
+  const go = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    /* 千万不要在这里 destroy：窗口一没，before-quit 就找不到页面发通知了 */
+    try { app.quit(); } catch (e) { }
+    /* 兜底：走备份路径时 before-quit 有 9s 超时，这里留 13s；无备份 2.5s 足够 */
+    setTimeout(hardQuit, wantsBk ? 13000 : 2500);
+  };
+  /* 2.5s 拿不到 saveAll 的回应（渲染进程可能被冻住）就照样往下走 */
+  const timer = setTimeout(go, 2500);
   try {
     w.webContents.executeJavaScript("(window.saveAll?window.saveAll(true):0)", true)
-      .then(finish, finish);
-  } catch (e) { finish(); }
+      .then(go, go);
+  } catch (e) { go(); }
 }
+
+/* ══════════ 1.4.156：托盘菜单从"两项"扩成一张能用的表 ══════════
+   原来只有"打开白板 / 退出"。用户的原话是"右键跳出的菜单内容和功能太少了，
+   加一些，并加个按云端同步并关闭"。
+   · 上次备份时间放在菜单里（禁用项）—— 用户要不要退出前备份，取决于这一行；
+   · 没配云盘时那两项**置灰**而不是隐藏：隐藏会让人以为软件不支持；
+   · "云端同步并关闭"= 强制跑一次增量同步 → 成功后退出，失败**不退出**并弹气泡，
+     否则用户会以为备份好了、其实板子还在本机。 */
+let _trayBkQuit = false;
+
+function lastBackupText() {
+  if (!_lastQuitBkAt) return "上次备份：本次运行还没备份过";
+  const d = new Date(_lastQuitBkAt);
+  const p = (n) => String(n).padStart(2, "0");
+  return "上次备份：" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+function trayMenu() {
+  const cloudReady = cloudConfigured();
+  return Menu.buildFromTemplate([
+    { label: "打开 ZCL 白板", click: showMainWin },
+    { type: "separator" },
+    { label: lastBackupText(), enabled: false },
+    { label: "立即备份到云端", enabled: cloudReady, click: () => trayCloudBackup(false) },
+    { label: "云端同步并关闭", enabled: cloudReady, click: () => trayCloudBackup(true) },
+    { type: "separator" },
+    { label: "退出 ZCL 白板", click: () => quitApp() },
+  ]);
+}
+
+function refreshTrayMenu() {
+  if (!tray) return;
+  try { tray.setContextMenu(trayMenu()); } catch (e) { }
+}
+
+function trayCloudBackup(andQuit) {
+  const w = (win && !win.isDestroyed()) ? win : null;
+  if (!w) return;
+  if (!cloudConfigured()) {
+    try {
+      if (tray) tray.displayBalloon({
+        title: "还没配置云端备份",
+        content: "先在「设置 → 云备份」里绑定一个网盘，再用这个菜单项。"
+      });
+    } catch (e) { }
+    return;
+  }
+  _trayBkQuit = !!andQuit;
+  /* 窗口可能正藏在托盘里（渲染进程被冻）。先叫醒再发，否则 send 出去的没人收。 */
+  try { if (win.isMinimized()) win.restore(); } catch (e) { }
+  try { w.webContents.send("cloud:tray-backup", { quit: !!andQuit }); }
+  catch (e) { if (andQuit) quitApp(); }
+}
+
+ipcMain.on("cloud:tray-backup-done", (evt, res) => {
+  const ok = !res || res.ok !== false;
+  const wantQuit = _trayBkQuit;
+  _trayBkQuit = false;
+  _lastQuitBkAt = Date.now();
+  refreshTrayMenu();
+  if (wantQuit) {
+    if (ok) { quitApp(); return; }
+    /* 失败就不退：静默退出等于骗用户"备份好了" */
+    try {
+      if (tray) tray.displayBalloon({
+        title: "云端同步失败，软件没有退出",
+        content: (res && res.err) ? String(res.err).slice(0, 120) : "检查网络或重新登录网盘后再试一次。"
+      });
+    } catch (e) { }
+    return;
+  }
+  try {
+    if (tray) tray.displayBalloon({
+      title: ok ? "已备份到云端" : "备份失败",
+      content: ok ? lastBackupText() : ((res && res.err) ? String(res.err).slice(0, 120) : "检查网络或登录状态。")
+    });
+  } catch (e) { }
+});
 
 function ensureTray() {
   if (tray) return tray;
@@ -4212,11 +4314,7 @@ function ensureTray() {
   try { tray = new Tray(img); } catch (e) { tray = null; return null; }
   try {
     tray.setToolTip("ZCL 白板");
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: "打开白板", click: showMainWin },
-      { type: "separator" },
-      { label: "退出 ZCL 白板", click: () => quitApp() }
-    ]));
+    tray.setContextMenu(trayMenu());
     tray.on("click", showMainWin);
     tray.on("double-click", showMainWin);
   } catch (e) { console.error("tray menu:", e && e.message); }
@@ -5947,6 +6045,43 @@ app.whenReady().then(() => {
   /* 窗口创建前修一次：IDB 目录损坏会让渲染进程永远退回 localStorage（卡顿+配额报错） */
   try{ repairIndexedDb(false); }catch(e){}
   createWindow();
+  /* ══════ --wb-tray-dump=<file>：托盘菜单快照出口 ══════
+     托盘菜单是主进程的原生菜单，渲染层点不到、Playwright 也看不见。
+     正常双击启动时这个分支不存在；只有 build/verify/_dbg-tray-menu.js
+     显式传参时才把"菜单长什么样"落成 JSON，然后直接 exit（不碰用户数据）。 */
+  const _tdArg = process.argv.slice(1).find((a) => a.indexOf("--wb-tray-dump=") === 0);
+  if (_tdArg) {
+    const _tdFile = _tdArg.slice("--wb-tray-dump=".length);
+    setTimeout(() => {
+      const out = {};
+      /* 测试用配置注入：只在 --wb-tray-dump 分支里、且显式给了 WB_TRAY_CFG 才生效。
+         用来验"没有云盘时是灰的 / 配了云盘要亮"这两态 —— 正常启动/真实用户完全碰不到。 */
+      try {
+        if (process.env.WB_TRAY_CFG) {
+          cloudCfgCache = Object.assign({}, cloudCfg() || {}, JSON.parse(process.env.WB_TRAY_CFG));
+          out.injected = true;
+        }
+      } catch (e) { out.injectErr = String(e && e.message); }
+      try {
+        out.items = trayMenu().items.map((it) => ({
+          label: it.label || "",
+          enabled: it.enabled !== false,
+          type: it.type || "normal",
+          role: it.role || ""
+        }));
+      } catch (e) { out.err = String(e && e.message); }
+      try { out.diag = diagCloud(); } catch (e) { out.diagErr = String(e && e.message); }
+      out.cloudReady = cloudConfigured();
+      out.autoWanted = quitBackupWanted(true);
+      /* 自动退出备份的"真要跑"判定（非 force）：看令牌过期/频率/10 分钟间隔。
+         单独暴露出来，是为了守住 tokenExp 是**秒**这个单位坑。 */
+      out.autoReal = quitBackupWanted(false);
+      out.lastBackupText = lastBackupText();
+      out.trayCreated = !!ensureTray();
+      try { require("fs").writeFileSync(_tdFile, JSON.stringify(out, null, 2)); } catch (e) { }
+      app.exit(0);
+    }, 1500);
+  }
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
@@ -5989,18 +6124,93 @@ app.on("before-quit", () => { quitForReal = true; });
      ② 9 秒超时 —— 云端卡住时不能把软件变成"关不掉"，超时照样退出；
      ③ 没连接 / 没凭据 / 频率不是 quit 时完全不拦，普通退出零延迟。 */
 let _quitBkTried = false;
-function quitBackupWanted() {
+/* 1.4.156：去重间隔。点 X（收进托盘）已经触发过一次备份，紧接着右键"退出"
+   不该再全量跑一遍 —— 用户明确要求"中间留些间隔，不要短时间内重复备份"。
+   10 分钟：正常使用里"关窗口 → 想起来要退出"通常在这个窗内；
+   超过就是真的隔了很久，重来一次没有坏处（增量同步本身很轻）。 */
+const QUIT_BK_GAP_MS = 10 * 60 * 1000;
+let _lastQuitBkAt = 0;
+
+/* @param force true = 用户在菜单里明确点了"备份/同步并关闭"，跳过频率与间隔判断 */
+/* ══════════ 1.4.157：托盘两项不该在"已配网盘"时还是灰的 ══════════
+   用户报："我配网盘了，云端也是灰的"。两个原因叠在一起：
+   ① 判断门槛写的是 `!!c.url`，而 **url 只有 WebDAV 才有** —— 123 网盘 / 阿里云盘 / 夸克
+      走的是登录令牌，url 天然为空 ⇒ 配好了也永远判定"没配"；
+   ② 托盘菜单只在启动时 `setContextMenu` 建一次，用户后来在设置里配好（或退出登录），
+      没人通知它重建 ⇒ 界面上的状态是"上次启动那一刻"的。
+   所以把两件事分开：
+   · cloudConfigured() —— 只看"有没有凭据"，决定菜单项亮不亮；
+   · quitBackupWanted() —— 才看令牌是否过期、频率、10 分钟间隔，决定"这次要不要真跑"。 */
+function cloudConfigured() {
+  let c = null;
+  try { c = cloudCfg(); } catch (e) { return false; }
+  if (!c) return false;
+  const ch = String(c.channel || (c.kind === "pan" ? "pan" : "dav"));
+  /* 标准 WebDAV：地址 + （密码 或 令牌）。url 是它独有的必填项，别拿去套别的渠道 */
+  if (c.kind !== "pan" && ch === "dav") return !!(c.url && (c.pass || c.token));
+  /* 网页端登录类渠道：令牌，或按渠道存下的那份凭据（阿里/夸克常只有 cred，没有 token） */
+  if (c.token) return true;
+  const cred = (c.creds && c.creds[ch]) || c.cred || null;
+  return !!(cred && typeof cred === "object" && Object.keys(cred).length > 0);
+}
+
+/* 诊断（只在 --wb-tray-dump 分支调用）：回答"配了网盘为什么还是灰"这类问题 ——
+   是文件没找到、还是 DPAPI 解不开、还是字段不对。不给渲染层开这个口子。 */
+function diagCloud() {
+  const f = CLOUD_CONF_FILE();
+  const o = {
+    confFile: f,
+    exists: false, bytes: 0,
+    safeStorage: false,
+    rawKeys: [], tokLen: 0, credsKeys: [], url: "", channel: "", kind: ""
+  };
+  try { o.exists = fs.existsSync(f); if (o.exists) o.bytes = fs.statSync(f).size; } catch (e) { }
+  try { o.safeStorage = safeStorage.isEncryptionAvailable(); } catch (e) { }
+  try {
+    const raw = cloudReadRaw();
+    if (raw) {
+      o.rawKeys = Object.keys(raw);
+      o.kind = String(raw.kind || "");
+      o.channel = String(raw.channel || "");
+      o.url = String(raw.url || "");
+      o.tokEncLen = String(raw.tokEnc || "").length;
+    }
+  } catch (e) { }
   try {
     const c = cloudCfg();
-    if (!c || !c.url) return false;
+    if (c) { o.tokLen = String(c.token || "").length; o.credsKeys = Object.keys(c.creds || {}); }
+  } catch (e) { }
+  return o;
+}
+
+function quitBackupWanted(force) {
+  try {
+    const c = cloudCfg();
+    /* ⚠ 这里以前也写着 `!c.url` —— 那是"能不能真的连上"的判断，只对 WebDAV 成立。
+       123 / 阿里 / 夸克压根没有 url，导致"关闭软件时备份"对这些渠道**一次都没跑过**。 */
+    if (!c || !cloudConfigured()) return false;
+    const ch = String(c.channel || (c.kind === "pan" ? "pan" : "dav"));
+    const cred = (c.creds && c.creds[ch]) || c.cred || null;
+    /* 「这次大概能成」= 令牌没过期 / 有密码 / 有可自动刷新的凭据（阿里 refresh_token、夸克 cookie）
+       ⚠ tokenExp 存的是**秒**（jwtExp 把 ms 除成秒，见 2600 的 cloudTokenStale 也是按秒比），
+       这里以前直接拿它跟 Date.now()（毫秒）比 ⇒ 恒为"已过期" ⇒ 123 网盘的退出自动备份一次都没跑过。 */
+    const _expMs = (v) => { const n = Number(v) || 0; return n > 1e11 ? n : n * 1000; };
+    const tokOK = !!(c.token && (!c.tokenExp || _expMs(c.tokenExp) > Date.now()));
+    const usable = tokOK || !!c.pass ||
+      !!(cred && typeof cred === "object" && (cred.rt || cred.refresh_token || cred.cookie));
+    /* 手动触发（托盘"立即备份 / 同步并关闭"）：只要配过就让它跑，
+       真的失败由渲染层回 ok:false → 气泡说明原因，比"点了没反应"清楚。 */
+    if (force) return true;
+    if (!usable) return false;
     if (!c.freq || c.freq.mode !== "quit") return false;
-    const tokOK = !!(c.token && (!c.tokenExp || c.tokenExp > Date.now()));
-    return tokOK || !!c.pass;
+    if (Date.now() - _lastQuitBkAt < QUIT_BK_GAP_MS) return false;
+    return true;
   } catch (e) { return false; }
 }
 app.on("before-quit", (e) => {
   if (_quitBkTried || !quitBackupWanted()) return;
   _quitBkTried = true;
+  _lastQuitBkAt = Date.now();          /* 记下时间：同一次"关窗→退出"不重复备份 */
   e.preventDefault();
   const win = BrowserWindow.getAllWindows().find((w) => w && !w.isDestroyed());
   let t = 0;
@@ -6025,3 +6235,508 @@ app.on("will-quit", () => {
      Windows 也不会跟着父进程一起死 → 按 PID 手动收 */
   try { if (calcAlive()) process.kill(calcPid); } catch (e) {}
 });
+
+
+/* ══════════════════ 1.4.148 协作（局域网直连，零账号零服务器） ══════════════════
+   用户要的形态：一个人开房间拿到 6 位房间号，另一个人输进去就连上。
+
+   【为什么是 TCP 扫描，不是 UDP 广播】
+   第一版用 UDP 广播播房间号，实测本机两个实例都收不到 —— Windows 防火墙默认拦
+   Electron 的入站 UDP 广播（node.exe 早被授权过所以测试库里能收到，真实装完的软件收不到）。
+   更要紧的是广播依赖二层，教室/会议室的 Wi-Fi 常开「客户端隔离」，广播根本过不去。
+   于是改成：固定端口 47812 + 对方主动扫本网段。出站 TCP 连接不受防火墙限制，
+   也不依赖广播域，一次扫描 254 个地址约 0.8 秒。UDP 广播保留作快速路径，能用就更快。
+
+   协议（帧 = 4 字节大端长度 + UTF-8 JSON）：
+     guest → host  {t:"probe", code}         扫到端口后先问"这房间是你吗"
+     host  → guest {t:"hit"} / {t:"miss"}    只回一个词，不泄露任何信息
+     guest → host  {t:"hello", code, name}   确认后正式握手（新建连接）
+     host  → guest {t:"state", objs:[...]}   全量对齐
+     之后双向 {t:"ops", add/del/upd}
+   房间号只有 6 位，所以 probe 用**定长时间比较**意义不大（还没连上就先拒了），
+   真正的保护是：房间只存在一次会话期间，且 host 只接受 code 完全一致的 hello。 */
+const _coDgram = require("dgram");
+const _coNet = require("net");
+
+const CO = {
+  FIXED_PORT: 47812,
+  UDP_PORT: 47811,
+  ANNOUNCE_MS: 40000,
+  role: "",
+  code: "",
+  board: "",
+  server: null,
+  sockets: new Set(),
+  udp: null,
+  annTimer: null,
+  annUntil: 0,
+  win: null,
+  peers: 0
+};
+
+function coEmit(payload) {
+  try {
+    const wc = CO.win;
+    if (wc && !wc.isDestroyed()) wc.send("collab:event", payload);
+  } catch (e) { }
+}
+
+function coFrame(obj) {
+  const body = Buffer.from(JSON.stringify(obj), "utf8");
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(body.length, 0);
+  return Buffer.concat([head, body]);
+}
+
+function coLanIPv4() {
+  const out = [];
+  try {
+    const ifs = os.networkInterfaces();
+    for (const k of Object.keys(ifs)) {
+      for (const a of ifs[k] || []) {
+        if (a && (a.family === "IPv4" || a.family === 4) && !a.internal) out.push(a.address);
+      }
+    }
+  } catch (e) { }
+  return out;
+}
+
+/* 数据通道：4 字节长度前缀 + JSON，支持一次 read 里带多条 */
+function coAttach(sock, tag, initialBuf) {
+  const id = tag || ("p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  let buf = initialBuf && initialBuf.length ? Buffer.from(initialBuf) : Buffer.alloc(0);
+
+  const drain = () => {
+    while (buf.length >= 4) {
+      const n = buf.readUInt32BE(0);
+      if (n > 64 * 1024 * 1024) { try { sock.destroy(); } catch (e) { } return; }
+      if (buf.length < 4 + n) return;
+      const text = buf.slice(4, 4 + n).toString("utf8");
+      buf = buf.slice(4 + n);
+      let msg = null;
+      try { msg = JSON.parse(text); } catch (e) { continue; }
+      coEmit({ type: "data", id, msg });
+    }
+  };
+
+  sock.setNoDelay(true);
+  sock.on("data", (chunk) => { buf = Buffer.concat([buf, chunk]); drain(); });
+  const bye = () => {
+    if (!CO.sockets.has(sock)) return;
+    CO.sockets.delete(sock);
+    CO.peers = CO.sockets.size;
+    coEmit({ type: "peer-close", id, peers: CO.peers });
+  };
+  sock.on("close", bye);
+  sock.on("error", bye);
+
+  CO.sockets.add(sock);
+  CO.peers = CO.sockets.size;
+  coEmit({ type: "peer-open", id, peers: CO.peers, role: CO.role });
+  if (buf.length) drain();          // hello 那帧可能已经一起到了
+  return id;
+}
+
+/* ---------- host：固定端口上的三态处理（probe / hello / 其它） ---------- */
+function coHandleIncoming(sock) {
+  sock.setNoDelay(true);
+  let buf = Buffer.alloc(0);
+  let decided = false;
+  const kill = () => { try { sock.destroy(); } catch (e) { } };
+  const t = setTimeout(() => { if (!decided) kill(); }, 6000);
+
+  const onErr = () => { clearTimeout(t); kill(); };
+  sock.on("error", onErr);
+
+  const onData = (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    if (buf.length < 4) return;
+    const n = buf.readUInt32BE(0);
+    if (n > 4 * 1024 * 1024) { clearTimeout(t); kill(); return; }
+    if (buf.length < 4 + n) return;
+    const text = buf.slice(4, 4 + n).toString("utf8");
+    buf = buf.slice(4 + n);
+    let m = null;
+    try { m = JSON.parse(text); } catch (e) { }
+
+    if (m && m.t === "probe") {
+      decided = true;
+      clearTimeout(t);
+      try {
+        sock.write(coFrame({ t: String(m.code) === CO.code ? "hit" : "miss" }));
+        sock.end();
+      } catch (e) { }
+      return;
+    }
+    if (m && m.t === "hello") {
+      decided = true;
+      clearTimeout(t);
+      if (String(m.code) !== CO.code) {
+        try { sock.write(coFrame({ t: "deny" })); sock.end(); } catch (e) { }
+        return;
+      }
+      if (CO.sockets.size >= 1) {         // 1 对 1，第三个人进不来
+        try { sock.write(coFrame({ t: "busy" })); sock.end(); } catch (e) { }
+        return;
+      }
+      sock.removeListener("data", onData);
+      sock.removeListener("error", onErr);
+      const peerId = coAttach(sock, "g1", buf);
+      /* hello 是主进程在这里读掉的（要靠它判断房间号），但对渲染层来说它仍是
+         协议的第一帧 —— 必须补发一次，否则 host 永远不知道"有人已经连上了"，
+         表现就是画面能单向同步、状态却一直显示未连接。 */
+      coEmit({ type: "data", id: peerId, msg: m });
+      return;
+    }
+    clearTimeout(t);
+    kill();
+  };
+  sock.on("data", onData);
+}
+
+function coAnnouncePkt() {
+  return Buffer.from(JSON.stringify({
+    wb: "zclwb", v: 1, code: CO.code, port: CO.FIXED_PORT,
+    board: CO.board, host: os.hostname()
+  }), "utf8");
+}
+function coUdpSend() {
+  if (!CO.udp || CO.role !== "host") return;
+  const pkt = coAnnouncePkt();
+  try {
+    CO.udp.setBroadcast(true);
+    CO.udp.send(pkt, 0, pkt.length, CO.UDP_PORT, "255.255.255.255");
+    for (const ip of coLanIPv4()) {
+      const seg = ip.split(".");
+      if (seg.length === 4) {
+        try { CO.udp.send(pkt, 0, pkt.length, CO.UDP_PORT, seg.slice(0, 3).join(".") + ".255"); } catch (e) { }
+      }
+    }
+  } catch (e) { }
+}
+function coStartAnnounce() {
+  coStopAnnounce();
+  CO.annUntil = Date.now() + CO.ANNOUNCE_MS;
+  CO.udp = _coDgram.createSocket({ type: "udp4", reuseAddr: true });
+  CO.udp.on("error", () => { });
+  CO.udp.bind(() => {
+    coUdpSend();
+    CO.annTimer = setInterval(() => {
+      if (Date.now() > CO.annUntil) { coStopAnnounce(); return; }
+      coUdpSend();
+    }, 900);
+  });
+}
+function coStopAnnounce() {
+  if (CO.annTimer) { clearInterval(CO.annTimer); CO.annTimer = null; }
+  if (CO.udp) { try { CO.udp.close(); } catch (e) { } CO.udp = null; }
+}
+
+function coTeardown() {
+  coStopAnnounce();
+  for (const s of CO.sockets) { try { s.destroy(); } catch (e) { } }
+  CO.sockets.clear();
+  if (CO.server) { try { CO.server.close(); } catch (e) { } CO.server = null; }
+  CO.role = ""; CO.code = ""; CO.board = ""; CO.peers = 0;
+}
+
+/* ---------- 扫描：本网段 254 个地址 + 本机回环 ---------- */
+function coProbeOne(ip, want, ms) {
+  return new Promise((resolve) => {
+    let done = false;
+    const sock = _coNet.connect({ host: ip, port: CO.FIXED_PORT });
+    const fin = (hit) => {
+      if (done) return;
+      done = true;
+      try { sock.destroy(); } catch (e) { }
+      resolve(hit ? ip : null);
+    };
+    sock.setTimeout(ms || 260, () => fin(false));
+    sock.on("error", () => fin(false));
+    sock.on("connect", () => { try { sock.write(coFrame({ t: "probe", code: want })); } catch (e) { } });
+    let buf = Buffer.alloc(0);
+    sock.on("data", (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (buf.length < 4) return;
+      const n = buf.readUInt32BE(0);
+      if (buf.length < 4 + n) return;
+      let m = null;
+      try { m = JSON.parse(buf.slice(4, 4 + n).toString("utf8")); } catch (e) { }
+      fin(!!(m && m.t === "hit"));
+    });
+  });
+}
+
+async function coScan(want) {
+  const targets = ["127.0.0.1"];
+  for (const ip of coLanIPv4()) {
+    const seg = ip.split(".");
+    if (seg.length !== 4) continue;
+    const base = seg[0] + "." + seg[1] + "." + seg[2] + ".";
+    for (let i = 1; i <= 254; i++) targets.push(base + i);
+  }
+  const uniq = Array.from(new Set(targets));
+  const BATCH = 90;
+  for (let i = 0; i < uniq.length; i += BATCH) {
+    const slice = uniq.slice(i, i + BATCH);
+    const hits = await Promise.all(slice.map((ip) => coProbeOne(ip, want, 260)));
+    const found = hits.filter(Boolean);
+    if (found.length) return found[0];
+  }
+  return "";
+}
+
+/* ---------- 开房 ---------- */
+ipcMain.handle("collab-host", (evt, req) => {
+  try {
+    CO.win = evt.sender;
+    coTeardown();
+    CO.role = "host";
+    CO.code = String((req && req.code) || (100000 + crypto.randomInt(0, 900000)));
+    CO.board = (req && req.board) || "";
+
+    return new Promise((resolve) => {
+      const srv = _coNet.createServer((sock) => coHandleIncoming(sock));
+      srv.once("error", (e) => {
+        CO.role = "";
+        const hint = e && e.code === "EADDRINUSE"
+          ? "端口 47812 被占用（这台电脑上已经开了房间，或者别的程序占了这个端口）"
+          : "监听失败：" + (e && e.message);
+        resolve({ ok: false, err: hint });
+      });
+      srv.listen(CO.FIXED_PORT, "0.0.0.0", () => {
+        CO.server = srv;
+        coStartAnnounce();
+        resolve({ ok: true, code: CO.code, port: CO.FIXED_PORT, lan: coLanIPv4() });
+      });
+    });
+  } catch (e) {
+    return { ok: false, err: String((e && e.message) || e) };
+  }
+});
+
+/* ---------- 加入 ---------- */
+ipcMain.handle("collab-join", (evt, req) => {
+  CO.win = evt.sender;
+  const want = String((req && req.code) || "").replace(/\D/g, "");
+  if (want.length !== 6) return { ok: false, err: "房间号应是 6 位数字" };
+  coTeardown();
+  CO.role = "guest";
+  CO.code = want;
+
+  return (async () => {
+    /* 两条路并行：UDP 广播（快，可能被防火墙拦）+ TCP 扫描（稳）。
+       谁先给出房主地址就用谁，另一条立刻放弃。 */
+    let udpSock = null;
+    const udpFind = new Promise((resolve) => {
+      try {
+        udpSock = _coDgram.createSocket({ type: "udp4", reuseAddr: true });
+        udpSock.on("error", () => resolve(""));
+        udpSock.on("message", (buf) => {
+          let m = null;
+          try { m = JSON.parse(buf.toString("utf8")); } catch (e) { }
+          if (m && m.wb === "zclwb" && String(m.code) === want) resolve("udp");
+        });
+        udpSock.bind(CO.UDP_PORT, () => { try { udpSock.setBroadcast(true); } catch (e) { } });
+      } catch (e) { resolve(""); }
+      setTimeout(() => resolve(""), 2600);
+    });
+
+    const tcpFind = coScan(want).then((ip) => ip || "");
+
+    const winner = await Promise.race([
+      udpFind.then((v) => (v ? "udp" : "")),
+      tcpFind
+    ]);
+    let target = "";
+    if (winner === "udp") {
+      /* UDP 那条只告诉我们"广播能收到"，地址还得从包里取：重新等一条 */
+      target = await new Promise((resolve) => {
+        const to = setTimeout(() => resolve(""), 1500);
+        try {
+          udpSock.removeAllListeners("message");
+          udpSock.on("message", (buf, rinfo) => {
+            let m = null;
+            try { m = JSON.parse(buf.toString("utf8")); } catch (e) { }
+            if (m && m.wb === "zclwb" && String(m.code) === want) { clearTimeout(to); resolve(rinfo.address); }
+          });
+        } catch (e) { clearTimeout(to); resolve(""); }
+      });
+    } else {
+      target = winner;
+    }
+    if (udpSock) { try { udpSock.close(); } catch (e) { } }
+
+    if (!target) {
+      CO.role = "";
+      return {
+        ok: false,
+        err: "没找到房间 " + want + "。三个检查点：① 房间号对不对；② 两台设备是不是连的同一个 Wi-Fi；" +
+          "③ 第一次用会弹「是否允许 ZCL Whiteboard 访问网络」，如果点了取消，到这里还是连不上 —— " +
+          "去 Windows 防火墙的「允许应用通过防火墙」里把 ZCL Whiteboard 的专用网络勾上。"
+      };
+    }
+
+    /* 正式连接：主进程只把 TCP 通道建起来，**不代发 hello** ——
+       协议归渲染层，主进程插手就会发出两条 hello，host 的"只允许一人"判定
+       会把第二条当成第三个人直接踢掉（第一版踩过）。 */
+    return await new Promise((resolve) => {
+      const sock = _coNet.connect({ host: target, port: CO.FIXED_PORT });
+      let settled = false;
+      const fin = (res) => {
+        if (settled) return;
+        settled = true;
+        if (!res.ok) { try { sock.destroy(); } catch (e) { } }
+        resolve(res);
+      };
+      sock.setNoDelay(true);
+      sock.setTimeout(6000, () => fin({ ok: false, err: "连上了但对方没回应（可能已经有人先进去了）" }));
+      sock.on("error", (e) => fin({ ok: false, err: "建立连接失败：" + e.message }));
+      sock.on("connect", () => {
+        sock.setTimeout(0);
+        coAttach(sock, "h1", null);
+        fin({ ok: true, address: target, port: CO.FIXED_PORT });
+      });
+    });
+  })();
+});
+
+/* ---------- 管道 / 状态 ---------- */
+ipcMain.on("collab-send", (evt, msg) => {
+  const buf = coFrame(msg);
+  for (const s of CO.sockets) { try { s.write(buf); } catch (e) { } }
+});
+
+ipcMain.handle("collab-state", () => ({
+  ok: true, role: CO.role, code: CO.code, peers: CO.peers, lan: coLanIPv4(),
+  announceLeftMs: Math.max(0, CO.annUntil - Date.now())
+}));
+
+ipcMain.handle("collab-reannounce", () => {
+  if (CO.role !== "host") return { ok: false };
+  coStartAnnounce();
+  return { ok: true };
+});
+
+ipcMain.handle("collab-stop", () => { coTeardown(); return { ok: true }; });
+
+app.on("will-quit", () => { try { coTeardown(); } catch (e) { } });
+
+/* ══════════════════ 1.4.150 协作信令（Cloudflare + 公共 MQTT 双通道）══════════════════
+   1.4.149 只有一条信令：公共 MQTT 三选一轮换。用户实测「那三个不稳定」——
+   公共 broker 会被限流、会整段时间抽风。抽风时的现象很骗人：面板一直停在
+   「正在公网寻找房主…」，看着像打洞失败，其实是 SDP 根本没送到对面。
+
+   现在两条通道**同时开着**，谁通就用谁：
+     ① Cloudflare Worker（HTTP 长轮询）：自己部署，稳定可控。地址写在
+        `signal.conf.json` 的 cf 字段（或环境变量 WB_CF_SIGNAL）；没配置就不启用，
+        所以默认仍是零部署可用。
+     ② 公共 MQTT：三家**并发**连接（不再轮换）。轮换的代价是"上一家挂掉要等超时
+        才知道换"，最快 9 秒；并发是同时在线，任一家活着就能发。
+
+   顺带解决「对方没有公网 IPv6 怎么办」：这两条通道本来就是双向小消息管道，
+   打洞失败时直接拿来**转发白板数据**（中继）。笔画 JSON 几百字节到几 KB，
+   broker / Worker 都扛得住；QoS0 会丢包，所以房主在中继模式下每 10 秒推一次全量
+   （全量是幂等的，重复应用不产生副作用）。延迟从直连 30ms 变成中转 100~300ms，
+   但比连不上强，而且不花钱。
+
+   加解密与房间标识都在 src/wbsignal.js；这里只做 IPC 接线。 */
+const { Signal } = require("./wbsignal");
+
+/* Cloudflare 信令地址：环境变量优先，其次是随包分发的 signal.conf.json */
+function cfBase() {
+  const env = process.env.WB_CF_SIGNAL;
+  if (env && String(env).trim()) return String(env).trim();
+  try {
+    const p = path.join(__dirname, "signal.conf.json");
+    if (fs.existsSync(p)) {
+      const j = JSON.parse(fs.readFileSync(p, "utf8"));
+      if (j && j.cf) return String(j.cf).trim();
+    }
+  } catch (e) { }
+  return "";
+}
+
+/* Cloudflare 边缘 IP：`*.workers.dev` 在国内被 DNS 污染 + SNI RST，域名那条走不通时
+   改用固定 IP + HTTP/80 + Host 头（载荷本身是密文，明文只暴露 worker 名）。
+   环境变量 WB_CF_IP 优先（逗号分隔），否则读 signal.conf.json 的 cfIp。 */
+function cfIps() {
+  const env = process.env.WB_CF_IP;
+  if (env && String(env).trim()) return String(env).split(",").map((s) => s.trim()).filter(Boolean);
+  try {
+    const p = path.join(__dirname, "signal.conf.json");
+    if (fs.existsSync(p)) {
+      const j = JSON.parse(fs.readFileSync(p, "utf8"));
+      if (j && Array.isArray(j.cfIp)) return j.cfIp.map((s) => String(s).trim()).filter(Boolean);
+    }
+  } catch (e) { }
+  return [];
+}
+
+const CR = { s: null, win: null, ice: null };
+
+function crEmit(payload) {
+  try {
+    const wc = CR.win;
+    if (wc && !wc.isDestroyed()) wc.send("collab:signal", payload);
+  } catch (e) { }
+}
+
+function crClose() {
+  if (CR.s) { try { CR.s.close(); } catch (e) { } CR.s = null; }
+  CR.ice = null;
+}
+
+ipcMain.handle("collab-remote-open", async (evt, req) => {
+  try {
+    CR.win = evt.sender;
+    crClose();
+    const code = String((req && req.code) || "").replace(/\D/g, "");
+    if (code.length < 6) return { ok: false, err: "房间号至少 6 位数字" };
+    const role = (req && req.role) === "host" ? "host" : "guest";
+
+    /* WB_NO_MQTT=1 只用于回归：只走 Cloudflare，证明这条分支真的能用 */
+    const s = new Signal({ code: code, role: role, baseUrl: cfBase(), cfIp: cfIps(), mqtt: process.env.WB_NO_MQTT !== "1" });
+    CR.s = s;
+    s.on("sig", (m) => crEmit({ type: "signal", msg: m }));
+    s.on("data", (m) => crEmit({ type: "relay-data", msg: m }));
+    s.on("status", (st) => crEmit({ type: "provider", cf: st.cf, mqtt: st.mqtt, mqttTotal: st.mqttTotal, relay: st.relay }));
+
+    const r = await s.open();
+    /* ICE 配置要在建房之前拿到（TURN 决定"没有 IPv6 时能不能连"），所以这里一并返回。
+       没有配置 Cloudflare / 没开 TURN 时只返回 STUN，不额外等待。 */
+    const ice = await s.ice();
+    CR.ice = ice;
+    return {
+      ok: r.ok, err: r.err, code: code, role: role,
+      topic: r.topic, providers: r.providers, ice: ice,
+      cfUrl: !!cfBase()
+    };
+  } catch (e) {
+    return { ok: false, err: String((e && e.message) || e) };
+  }
+});
+
+/* 信令（SDP）：走所有可用通道 */
+ipcMain.on("collab-remote-send", (evt, msg) => {
+  if (CR.s) { try { CR.s.sendSig(msg); } catch (e) { } }
+});
+
+/* 中继（白板数据）：打洞失败时的兜底，通道相同但语义分开，便于日志与限额统计 */
+ipcMain.on("collab-relay-send", (evt, msg) => {
+  if (CR.s) { try { CR.s.sendData(msg); } catch (e) { } }
+});
+
+ipcMain.handle("collab-remote-info", () => {
+  if (!CR.s) return { ok: false, relay: false, cf: false, mqtt: 0, mqttTotal: 0, turn: false };
+  const i = CR.s.info();
+  return {
+    ok: true, topic: i.topic, room: i.room, role: i.role, relay: i.relay,
+    cf: i.cf, mqtt: i.mqtt, mqttTotal: i.mqttTotal, base: i.base,
+    turn: !!(CR.ice && CR.ice.turn)
+  };
+});
+
+ipcMain.handle("collab-remote-close", () => { crClose(); return { ok: true }; });
+
+app.on("will-quit", () => { try { crClose(); } catch (e) { } });

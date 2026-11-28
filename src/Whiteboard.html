@@ -16244,6 +16244,63 @@ async function clRestoreOne(id) {
       });
     }
   } catch (e) { }
+  /* 1.4.156：托盘菜单的「立即备份到云端 / 云端同步并关闭」。
+     与上面那条的区别：**必须把结果回传** —— "同步并关闭"要靠 ok/err 决定退不退出，
+     失败还静默关掉的话，用户会以为板子已经在云上了。 */
+  try {
+    if (window.cloudBridge && window.cloudBridge.onTrayBackup) {
+      window.cloudBridge.onTrayBackup(async () => {
+        let res = { ok: false, err: "云端未连接" };
+        try {
+          if (CL.busy) {
+            res = { ok: false, err: "已有备份正在进行，稍后再试" };
+          } else {
+            if (!(CL.state && CL.state.connected)) await clRefresh();
+            if (!(CL.state && CL.state.connected)) {
+              res = { ok: false, err: "云端未连接（重新登录网盘后再试）" };
+            } else {
+              /* ⚠ clSync **失败不抛异常**，只 return {ok:false, err}。
+                 这里必须把它的结论原样带回去：主进程收到 ok:false 就不退出（并弹气泡），
+                 否则"云端同步并关闭"会在备份失败时照样关掉软件、用户以为备份好了。 */
+              const r = await clSync(false, true);
+              res = (r && r.ok) ? { ok: true }
+                : { ok: false, err: (r && r.err) || "备份失败" };
+            }
+          }
+        } catch (e) {
+          res = { ok: false, err: String((e && e.message) || e) };
+        }
+        try { window.cloudBridge.trayBackupDone(res); } catch (e) { }
+      });
+    }
+  } catch (e) { }
+  /* ══════════ 1.0.5（安卓）：把"关闭软件时"翻译成"打开 / 回到前台时" ══════════
+     安卓没有 before-quit 那种"确定要退出"的时刻（用户划掉进程、系统回收都不通知 JS），
+     所以桌面那条"关软件时备份"在安卓上**永远等不到**。
+     与其留一个点了没反应的选项，不如把同一个开关解释成"打开时备份"：
+       · 只在 freq.mode === "quit" 时生效（尊重用户原本的选择，不擅自改语义）；
+       · 间隔 10 分钟 —— 来回切 App 不该每次都跑一遍增量；
+       · 时间戳写 localStorage，杀进程重开也记得，避免"每次冷启动都当成该备份"。 */
+  try {
+    if (window.__wbAndroidReady) {
+      const OPEN_KEY = "wb.cloud.openBkAt";
+      const OPEN_GAP = 10 * 60 * 1000;
+      const openBackup = async () => {
+        try {
+          if (CL.busy) return;
+          if (!(CL.state && CL.state.connected)) await clRefresh();
+          if (!(CL.state && CL.state.connected)) return;
+          const f = (CL.state && CL.state.freq) || {};
+          if (f.mode !== "quit") return;
+          if (Date.now() - Number(localStorage.getItem(OPEN_KEY) || 0) < OPEN_GAP) return;
+          localStorage.setItem(OPEN_KEY, String(Date.now()));
+          await clSync(false, true);
+        } catch (e) { }
+      };
+      setTimeout(openBackup, 7000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) openBackup(); });
+    }
+  } catch (e) { }
   setTimeout(() => {
     setInterval(async () => {
       if (CL.busy) return;
@@ -18675,33 +18732,93 @@ function renderSizes(){
    ============================================================ */
 let dragMode=null,panStart=null,dragStart=null,resizeCorner=null,resizeStartBounds=null,resizeStartPts=null,resizeStartWidths=null,resizeStartM=null,resizeStartFonts=null;
 
-/* 官方双指手势（EnableMultiTouchGestures）：捏合缩放 + 双指平移 */
+/* ===== 1.4.153：多指手势闸门（触控屏 / 安卓）=====
+   现象（用户实测）：双指捏合想缩放，结果屏幕中间被画出一堆折线。
+   根因不是 pinch 算法 —— 是**事件顺序**：一次触摸会先派发 pointer 事件、再派发 touch 事件，
+   所以两根手指落下时，画布的 pointerdown 已经各起了一笔；而 pointermove 的书写分支
+   只看 dragMode（不看 pointerId），两条笔迹的点被交替塞进同一个 S.drawing
+   ⇒ 两根手指之间的每一次摆动都成了一条横线。touchstart 里的 pinch 逻辑因此永远是"先画后缩"。
+
+   所以闸门必须建在 pointer 层，而且分两步：
+     ① 第一根手指落下：正常记账，允许画（手机/平板上单指=笔，与官方 Whiteboard 一致）；
+     ② 第二根手指落下：锁存 _gestureLock，把第一根手指那半截【丢弃】（不 finalize，
+        它不是用户想写的东西），此后所有触摸 pointer 一律不进绘制分支，直到手指全抬起。
+   pen 指针完全不参与记账：笔 + 手同时按（掌拒的另一条路径）不能被误判成捏合。 */
 let pinchState=null;
+const _touchPtrs=new Set();
+let _gestureLock=false;
+function gestureAbort(){
+  /* 只丢弃"正在进行的一次输入"，不碰任何已提交内容 */
+  try{
+    if(dragMode==="draw"||dragMode==="shape"||dragMode==="laser"||dragMode==="lasso"||dragMode==="ruler"){
+      if(S.drawing)S.drawing=null;
+      if(S.draftShape)S.draftShape=null;
+      if(dragMode==="laser")S.laser=null;
+      if(dragMode==="lasso")S.selStart=null;
+      if(dragMode==="ruler"){S.rulerEnd=null;}
+      dragMode=null;
+      try{S._dah=null;}catch(err){}
+      reqDraw();
+    }
+  }catch(e){}
+}
+function gestureReset(){
+  _touchPtrs.clear();
+  _gestureLock=false;
+  pinchState=null;
+}
 holder.addEventListener("touchstart",e=>{
   if(e.touches.length===2){
-    pinchState={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),
-                cx:(e.touches[0].clientX+e.touches[1].clientX)/2,cy:(e.touches[0].clientY+e.touches[1].clientY)/2,
-                zoom:S.zoom,px:S.pan.x,py:S.pan.y};
-    e.preventDefault();
+    if(_touchPtrs.size<2){}   /* pointerdown 已先一步锁存；这里只负责手势基线 */
+    gestureAbort();
+    _gestureLock=true;
+    /* 基线用 holder 的量法：过渡帧期间 cv 上挂着 CSS transform，量 cv 会漂 */
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    pinchState={d0:d,zoom:S.zoom,px:S.pan.x,py:S.pan.y,
+                cx:(e.touches[0].clientX+e.touches[1].clientX)/2,
+                cy:(e.touches[0].clientY+e.touches[1].clientY)/2};
+    try{stopZoomMomentum();}catch(err){}
+    if(e.cancelable)e.preventDefault();
   }
 },{passive:false});
 holder.addEventListener("touchmove",e=>{
-  if(pinchState&&e.touches.length===2){
-    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-    const k=d/pinchState.d;
-    const cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
-    const r=cv.getBoundingClientRect();
-    const mx=cx-r.left,my=cy-r.top;
-    const n=Math.min(ZMAX,Math.max(ZMIN,pinchState.zoom*k));
-    const kk=n/pinchState.zoom;
-    S.pan.x=mx-(mx-pinchState.px)*kk;
-    S.pan.y=my-(my-pinchState.py)*kk;
-    S.zoom=n;updateZoomLabel();
-    draw();
-    e.preventDefault();
-  }
+  if(!(pinchState&&e.touches.length===2))return;
+  const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  const cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
+  const r=holder.getBoundingClientRect();
+  const mx=cx-r.left,my=cy-r.top;
+  /* 缩放：始终以"捏合起点"为基准算总倍率，避免逐帧累乘的浮点漂移 */
+  const n=Math.min(ZMAX,Math.max(ZMIN,pinchState.zoom*(pinchState.d0>0?d/pinchState.d0:1)));
+  const kk=n/pinchState.zoom;
+  S.pan.x=mx-(mx-pinchState.px)*kk;
+  S.pan.y=my-(my-pinchState.py)*kk;
+  /* 双指平移：中点位移直接加在 pan 上（官方 EnableMultiTouchGestures 同时支持这两种） */
+  S.pan.x+=cx-pinchState.cx;
+  S.pan.y+=cy-pinchState.cy;
+  S.zoom=n;
+  updateZoomLabel();
+  if(S.sel&&S.sel.length)updateSelBox();   /* 选中框是 DOM，不跟着画布 transform 走 */
+  draw();
+  if(e.cancelable)e.preventDefault();
 },{passive:false});
-holder.addEventListener("touchend",e=>{pinchState=null;},{passive:false});
+holder.addEventListener("touchend",e=>{
+  if(e.touches.length<2){pinchState=null;}
+  /* 用系统给的剩余触点数收尾：比 pointer 记账更权威（丢一个 pointerup 也不会卡死） */
+  if(e.touches.length===0)gestureReset();
+},{passive:false});
+holder.addEventListener("touchcancel",()=>{gestureReset();},{passive:false});
+/* pointer 记账：只收 touch（pen/mouse 不参与，否则"笔+掌"会被误判成捏合）。
+   用捕获阶段，保证任何 return 之前都能清干净。 */
+document.addEventListener("pointerup",e=>{
+  if(e.pointerType!=="touch")return;
+  _touchPtrs.delete(e.pointerId);
+  if(!_touchPtrs.size&&!pinchState)_gestureLock=false;
+},true);
+document.addEventListener("pointercancel",e=>{
+  if(e.pointerType!=="touch")return;
+  _touchPtrs.delete(e.pointerId);
+  if(!_touchPtrs.size)_gestureLock=false;
+},true);
 
 /* ===== 临时橡皮：E 键与笔上按钮共用同一套逻辑（1.4.20）=====
    用户口径：「把按 E 切换橡皮改为按笔上按钮或按 E，两个快捷键都生效，E 键可在设置改；
@@ -18873,6 +18990,18 @@ let _lastPtrType="mouse";
 holder.addEventListener("pointerdown",e=>{
   if(e.cancelable)e.preventDefault();
   _lastPtrType=e.pointerType||"mouse";
+  /* ===== 1.4.153：多指手势闸门（见上方 pinch 段的完整说明）=====
+     第二根手指落下 → 丢弃正在写的那半截 + 锁存手势态，后续触摸 pointer 全部不进入绘制。
+     必须放在所有工具分支之前：笔/橡皮/套索/形状任何一条分支都不该在捏合时启动。 */
+  if(e.pointerType==="touch"){
+    if(_gestureLock)return;
+    _touchPtrs.add(e.pointerId);
+    if(_touchPtrs.size>=2){
+      _gestureLock=true;
+      gestureAbort();
+      return;
+    }
+  }
   /* 点击画布（输入框外）关闭残留的文本/便签编辑：提交文字并收起输入框与便签颜色条，
      否则编辑态残留（便签删除后颜色条仍显示、输入框关不掉） */
   /* 1.4.16：在文本框内部操作（定位光标/选字/双击选词）不能被当成画布手势 ——
@@ -19237,6 +19366,9 @@ try{
 
 holder.addEventListener("pointermove",e=>{
   if(e.cancelable)e.preventDefault();
+  /* 1.4.153：捏合/双指拖动期间，触摸 pointer 一律不参与绘制式交互
+     （否则橡皮的"接触即擦"兜底分支会一边缩放一边擦）。pen/mouse 不受影响。 */
+  if(_gestureLock&&e.pointerType==="touch")return;
   /* ===== 1.4.30 笔与触控（这三行都在主流程前，且互不影响）=====
      ① 长按取消：手指/笔一移动就不是"长按"了，否则拖动画布会被菜单打断；
      ② 笔活动记账：悬停（没接触）也算"在用笔"，掌拒窗口要覆盖悬停期；
@@ -28097,6 +28229,9 @@ goList();
    也不等到第一次滚轮 —— 那会把几百毫秒的着色器编译砸在用户刚滚的那一帧上。 */
 try{scheduleWarmGlx();}catch(e){}
 </script>
+<!-- 1.4.148 协作：房间号 + 局域网直连。必须排在主脚本之后 —— 它要包 commit、读 S.objs。
+     详见 wbcollab.js 头部注释；非 Electron 环境（纯浏览器打开本文件）自动不启用。 -->
+<script src="wbcollab.js"></script>
 <script id="lgcard-boot">
 /* 1.4.134 · 卡片液态玻璃的折射层（需求：卡片要有苹果那种"背后被弯折"的玻璃）
 

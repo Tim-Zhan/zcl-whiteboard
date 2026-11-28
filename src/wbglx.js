@@ -743,7 +743,20 @@ const wbglx=(function(){
        90.7ms）。所以只有【空闲时段】（prewarm/warm）才允许因视口扩张而重建；
        过渡期先把旧几何画完（边缘可能暂时空一条），精细整帧随后就补齐。 */
     if(geo&&geoBuilt){
-      const vb=viewBox();
+      /* ===== 1.4.147：判据必须是【纯视口】，不能用 viewBox() =====
+         `viewBox()` 是"视口 × GLX_MARGIN"，而 `geoBuilt` 也是按同一比例缩放的 ——
+         两边比值恒等于 `z_build/z_now`，**与余量大小完全无关**。后果是：
+           · 只要缩小一点点就判"跑出余量框"；平移到任何位置也一样；
+           · 过渡期按铁律不重建（busy 分支）→ 一直用旧几何画；
+           · 同时 `staleView` 恒为 1 → `scheduleGlxPrewarm` 反复触发全量重建（88~208ms）。
+         用户看到的就是"层没切过来 / 乱跳 + 边缘笔画缺失，过一会儿又回来"。
+         `geoBehind()`（见文件末尾 1.4.53 那段注释）早就改成纯视口并实测过
+         "margin 从 1.8 加到 2.8 完全没用，behind 依旧 8/8" —— 这里漏改，同一判据两处不一致。
+         现在两处统一：需求 = 视口本身，提供 = 视口_build × GLX_MARGIN，
+         于是"缩小 ≤ GLX_MARGIN 倍"不再误判，只有当视口真的跑出建几何时的框才重建。 */
+      const _vz=S.zoom||1;
+      const _vx0=(-S.pan.x)/_vz,_vy0=(-S.pan.y)/_vz;
+      const vb={x0:_vx0,y0:_vy0,x1:_vx0+cvW/_vz,y1:_vy0+cvH/_vz};
       if(vb.x0<geoBuilt.x0||vb.y0<geoBuilt.y0||vb.x1>geoBuilt.x1||vb.y1>geoBuilt.y1){
         /* 只挡"过渡期"。稳态/装配期照旧立刻重建，否则这笔钱会从
            "用户看不见的时刻"挪到"第一次缩放那一帧"。
@@ -768,7 +781,21 @@ const wbglx=(function(){
            也是 1.4.53 干脆让平移让位的真正原因。把这条补上，"平移时这一层在场"
            才第一次变得可行（用户 1.4.107 报「缩放后拖拽整个画面闪一下」的根治就在于此）。 */
         try{if(!busy&&typeof dragMode!=="undefined"&&dragMode==="pan")busy=true;}catch(e){}
-        if(idleNow||!busy)geoRev=-1;else st.staleView=1;
+        if(idleNow||!busy)geoRev=-1;
+        else{
+          st.staleView=1;
+          /* ===== 1.4.147：几何真的装不下当前视口时，必须【让位】，不许硬撑 =====
+             过渡期按铁律不许重建（88~208ms 同步开销），原来的做法是"继续拿旧几何画"。
+             但旧几何里根本没有视口外圈那些对象 —— 屏幕上就是【边缘一整圈笔画缺失】，
+             等手停、`scheduleGlxPrewarm` 在 idle 里重建之后才补回来。
+             这正是用户报的"笔画缺漏，过一会儿又回来了"。
+             让位回 2D 只是糊：规则 14 保证分带中间态不上屏，主画布上永远是
+             【完整的旧位图拉伸】，一个对象都不缺。缺内容比糊严重得多 ——
+             与 `canUse()` 里"宁可糊也不缺内容"是同一条原则。
+             `viewStale` 已经记下，300ms 的 prewarm 会在 idle 时把几何补齐，
+             下一次缩放又是清楚的矢量帧。 */
+          return false;
+        }
       }
     }
     const sig=imgSig();
@@ -1141,6 +1168,11 @@ const wbglx=(function(){
   function show(soft){
     if(!st.init){if(!init())return false;}
     if(!canUse())return false;
+    /* ===== 1.4.147：几何落后且当前不是可重建的空闲时刻 → 直接让位 =====
+       不能拖到下面 `render()` 才发现：那时 GL 画布已经 visibility:visible、
+       主画布已经被藏掉，再 `hide()` 回滚等于【每帧切一次 visibility】，肉眼可见地闪。
+       这里提前挡掉，画面就一直留在主画布上（完整、只是糊），直到 prewarm 把几何补齐。 */
+    if(st.staleView&&!idleNow)return false;
     if(!shown){
       shown=true;
       fadeReset();

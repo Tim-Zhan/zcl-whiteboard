@@ -195,6 +195,16 @@ contextBridge.exposeInMainWorld("cloudBridge", {
     return () => { try { ipcRenderer.removeListener("cloud:quit-backup", h); } catch (e) { } };
   },
   quitBackupDone: () => { try { ipcRenderer.send("cloud:quit-backup-done"); } catch (e) { } },
+  /* 1.4.156：托盘菜单的「立即备份到云端 / 云端同步并关闭」。
+     走的是同一条增量同步（clSync），只是由主进程发起、并且要带结果回执 ——
+     "同步并关闭"只在成功时才允许退出，失败必须留在界面上。 */
+  onTrayBackup: (cb) => {
+    if (typeof cb !== "function") return () => { };
+    const h = (evt, payload) => { try { cb(payload || {}); } catch (e) { } };
+    try { ipcRenderer.on("cloud:tray-backup", h); } catch (e) { return () => { }; }
+    return () => { try { ipcRenderer.removeListener("cloud:tray-backup", h); } catch (e) { } };
+  },
+  trayBackupDone: (res) => { try { ipcRenderer.send("cloud:tray-backup-done", res || {}); } catch (e) { } },
   /* 1.4.125：会话保活（夸克掉登录的兜底） */
   setKeep: (on) => ipcRenderer.invoke("cloud-set-keep", on),
   logout: (op) => ipcRenderer.invoke("cloud-logout", op),
@@ -235,4 +245,39 @@ contextBridge.exposeInMainWorld("pdfBridge", {
    只传 light/dark 两个字面量，主进程按白名单取色 —— 页面拿不到"任意改窗口色"的能力。 */
 contextBridge.exposeInMainWorld("themeBridge", {
   set: (t) => ipcRenderer.send("set-theme", t)
+});
+
+/* 协作桥（1.4.148）：局域网直连。房间号 → UDP 广播发现 → TCP 直连。
+   渲染进程拿不到 socket，也拿不到对端 IP 列表的写权限，只能收发消息。 */
+contextBridge.exposeInMainWorld("collabBridge", {
+  host: (req) => ipcRenderer.invoke("collab-host", req || {}),
+  join: (req) => ipcRenderer.invoke("collab-join", req || {}),
+  send: (msg) => { try { ipcRenderer.send("collab-send", msg); } catch (e) { } },
+  state: () => ipcRenderer.invoke("collab-state"),
+  reannounce: () => ipcRenderer.invoke("collab-reannounce"),
+  stop: () => ipcRenderer.invoke("collab-stop"),
+  onEvent: (cb) => {
+    if (typeof cb !== "function") return () => { };
+    const h = (evt, payload) => { try { cb(payload || {}); } catch (e) { } };
+    ipcRenderer.on("collab:event", h);
+    return () => { try { ipcRenderer.removeListener("collab:event", h); } catch (e) { } };
+  }
+});
+
+/* 跨网协作信令 + 中继（1.4.150）：主进程同时持有 Cloudflare 长轮询与公共 MQTT 连接，
+   密钥也在主进程。渲染层只收发明文对象 —— 拿不到 socket、拿不到密钥，
+   也就没法把内容发到别的房间去。 */
+contextBridge.exposeInMainWorld("collabSignal", {
+  open: (req) => ipcRenderer.invoke("collab-remote-open", req || {}),
+  send: (msg) => { try { ipcRenderer.send("collab-remote-send", msg); } catch (e) { } },
+  /* 中继：打洞失败时用同一条通道转发白板数据（payload 几百字节，够用） */
+  sendData: (msg) => { try { ipcRenderer.send("collab-relay-send", msg); } catch (e) { } },
+  info: () => ipcRenderer.invoke("collab-remote-info"),
+  close: () => ipcRenderer.invoke("collab-remote-close"),
+  onSignal: (cb) => {
+    if (typeof cb !== "function") return () => { };
+    const h = (evt, payload) => { try { cb(payload || {}); } catch (e) { } };
+    ipcRenderer.on("collab:signal", h);
+    return () => { try { ipcRenderer.removeListener("collab:signal", h); } catch (e) { } };
+  }
 });
