@@ -5,7 +5,7 @@
   "main": "main.js",
   "author": "ZCL",
   "license": "MIT",
-  "repository": "https://github.com/zcl20/zcl-whiteboard",
+  "repository": "https://github.com/Tim-Zhan/zcl-whiteboard",
   "devDependencies": {
     "electron": "^45.0.0",
     "electron-builder": "^26.18.0"
