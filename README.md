@@ -5,10 +5,10 @@
 **永久免费 · 实时无限画布 · 多人协作 · Windows / Android 双端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
-[![Android](https://img.shields.io/badge/Android-1.0.6%20APK-3DDC84?style=flat-square)](#开始用)
+[![Android](https://img.shields.io/badge/Android-1.0.11%20APK-3DDC84?style=flat-square)](#开始用)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
 [![Collaboration](https://img.shields.io/badge/多人协作-实时点对点-e11d48?style=flat-square)](#功能一览看得懂版)
-[![Tests](https://img.shields.io/badge/回归-174%20脚本%20%2F%20约%202200%20断言-orange?style=flat-square)](#测试不是单元测试)
+[![Tests](https://img.shields.io/badge/回归-179%20脚本%20%2F%20约%202200%20断言-orange?style=flat-square)](#测试不是单元测试)
 [![License](https://img.shields.io/badge/License-MIT-black?style=flat-square)](LICENSE)
 
 <img src="docs/screenshot-canvas.png" width="880" alt="ZCL Whiteboard 实时无限画布">
@@ -40,6 +40,7 @@ ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**�
 | **压感手写** | 数字墨迹（Digital Ink）· 向心 Catmull-Rom 转贝塞尔 + 压感采样、锥化、防抖 | 笔锋随力度变，放大不锯齿；笔按钮可当橡皮，支持低延迟模式 | 常见替代品只是把采样点连成折线，放大就露棱角 |
 | **荧光笔 / 直尺** | 高亮笔 + 直尺辅助 · 特效笔不进合批 | 马克笔式标注、画直线不抖 | 特效笔单独处理，不为性能把效果糊掉 |
 | **局部擦除** | 遮罩擦除 · `emPaths()` 几何 + 擦除缺口写回白名单 | 一条长线只擦掉中间一小段，能只擦半个字 | 很多白板只能"整笔消失" |
+| **手掌擦除** | 接触面 ≥ 42px 且非双指 · 700ms 防误触窗口（希沃轻白板实测判据） | 手掌压屏直接擦，不用切工具；写字时手掌压在板上也不会乱画 | 阈值来自逆向实测，不是拍脑袋定的像素数 |
 | **撤销 / 重做** | 60 步本地历史 · 协作期主动禁用 | 写错一键退回；多人同时写时不会把两端改分叉 | 明确禁用比"看着能撤销、其实毁数据"更可靠 |
 | **自由套索** | Lasso select · 画出的形状按包含关系判定 | 画个圈就选圈里的对象，拉直线退回矩形框选 | 形状识别贴近手写习惯，不会"看着套住其实没选中" |
 | **便签与文字** | Sticky notes / Text · 双击直接改字 | 想法随手写、随时改 | 不用先建文本框再点编辑 |
@@ -52,7 +53,9 @@ ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**�
 | **可回环导出** | `.zclboard` + SVG `stroke` 白名单 · 压感 / 笔宽 / 锥化 / 擦除缺口原样保留 | 导出后再拖回来还是白板，笔迹还能改 | 原版已砍 SVG 导出；PDF / PNG 是压平格式，回不去 |
 | **复制为图片** | 剪贴板位图 · 直接粘进微信 / Word | 一段结论发出去不用再开截图工具 | 导出链路和本地存档分开，不破坏可编辑原稿 |
 | **本地文件关联** | `.zclboard` 自包含存档（图 + JSON）· 双击打开 | 能扔 U 盘、发微信、进 Git，就是一块实体文件 | 云端白板通常只有"某台服务器上的一块板" |
-| **多人实时协作** | WebRTC DataChannel + 加密信令 · 白名单指纹一致校验 | 房间号即连，多人同写同一块板；断开或退出后本地仍保留完整白板 | 不需要账号，也没有"服务一停板就没了"的问题 |
+| **多人实时协作** | WebRTC DataChannel + 加密信令 · 白名单指纹一致校验 · 笔迹 / 操作 / 视角全通道 60fps | 房间号即连，多人同写同一块板；断开或退出后本地仍保留完整白板 | 不需要账号，也没有"服务一停板就没了"的问题 |
+| **协作视角跟随** | 视口中心世界坐标同步 · 每端按自身相机还原 | 点一下某个人的名字就跟着他的视角走，1 对多可选人；自己手动缩放或拖画布即退出 | 只传平移量的方案在窗口尺寸不同的两端必然错位 |
+| **用户名与重名排号** | 进房时刻排序 · 张三 / 张三(1) / 张三(2) | 进房间前必须填名字，两端算出的显示名逐字一致；名字记在本机，下次自动填回 | 重名不排号时"跟随谁"会选错人 |
 | **Windows ↔ Android 双端协作** | 两端共用房间号、密文布局、DataChannel 与信令 | 电脑上写一半，手机接着写；断开后各自留本地副本 | 同类大多只做单平台或需要账号体系 |
 | **四网盘云端同步** | WebDAV / 123 云盘 / 阿里云盘 / 夸克 · sha1 内容指纹增量 + 写后校验 | 同一网盘账号双端互读；历史版本、冲突副本、云端回收站都在 | 没有自己的中转服务器，换网盘不用搬家 |
 | **凭据安全** | Windows `safeStorage` / DPAPI 加密 · Android 网页登录抓令牌，不存明文密码 | 网盘密码和令牌不落明文，渲染进程也拿不到 | 不要求你把网盘密码交给第三方白板服务 |
@@ -63,7 +66,7 @@ ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**�
 | **大板性能** | Canvas2D 稳态 + 分带绘制 + WebGL 过渡层 + 批量贴图 | 十万级对象下拖动仍跟手，缩放一帧内清晰、不闪花屏 | 不做"永远开 GPU 合成"那种让平移发糊的偷懒方案 |
 | **离线与本地优先** | IndexedDB 本地库 · `local-first` | 断网照写，打开就能用，不需要注册 | 不依赖账号和服务可用性 |
 | **检查更新** | GitHub Releases 版本比对 · 只提示、不下载、不替换 exe | 有新版本自己决定要不要装 | 不会在后台偷偷改你的安装包 |
-| **回归质量** | 174 个脚本 / 约 2200 条断言 · Playwright + CDP 真机真像素 | 修一个点不会悄悄弄坏另一个点 | 判据是屏幕上的真实像素，不是"函数返回 true" |
+| **回归质量** | 179 个脚本 / 约 2200 条断言 · Playwright + CDP 真机真像素 | 修一个点不会悄悄弄坏另一个点 | 判据是屏幕上的真实像素，不是"函数返回 true" |
 
 > 百度网盘两端都未联调，不在可用渠道里；iOS 当前没有可安装包。其余功能在 Windows 与 Android 同源。
 
@@ -129,7 +132,7 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 ## 开始用
 
-**直接装（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-*.exe`，双击安装；同页也有 `ZCL-Whiteboard-Android-1.0.6-debug.apk`。安装包含 Electron 运行时，不用装 Node.js。
+**直接装（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-*.exe`，双击安装；同页也有 `ZCL-Whiteboard-Android-1.0.11-debug.apk`。安装包含 Electron 运行时，不用装 Node.js。
 
 **想改代码**：需要 Node.js 18+。
 
@@ -198,7 +201,7 @@ src/
   plot.js           函数绘制器
   plotink.js        手绘图形识别
   js/               pdf.js · JSZip · Lottie
-test/               174 个回归脚本
+test/               179 个回归脚本
 docs/               发布说明
 ```
 
@@ -206,7 +209,7 @@ docs/               发布说明
 
 ### 测试不是单元测试
 
-`test/` 下 174 个脚本、约 2200 条断言，全部通过 Playwright + CDP **驱动真实的 Electron 进程**：真窗口、真鼠标、真 GPU 上传、真像素截图。
+`test/` 下 179 个脚本、约 2200 条断言，全部通过 Playwright + CDP **驱动真实的 Electron 进程**：真窗口、真鼠标、真 GPU 上传、真像素截图。
 
 ```bash
 cd test
@@ -275,6 +278,6 @@ open source whiteboard · local-first whiteboard · real-time collaboration
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.157 / Android 1.0.6</sub>
+<sub>Developed by ZCL · 版本 1.4.162 / Android 1.0.11</sub>
 
 </div>

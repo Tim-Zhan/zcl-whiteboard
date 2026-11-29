@@ -212,6 +212,39 @@ body.ink-big #ink-bar button{min-width:78px}
 #casio-foot #casio-note{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #casio-foot select{padding:1px 4px; font-size:11px; border:1px solid var(--line); border-radius:5px; background:#fff}
 
+/* ── 专用函数键盘（1.0.9）─────────────────────────────────────────────
+   触屏口径：每键 ≥30px 高、5 列等宽、字号不小于 12px（真机皮肤缩到 22px 键距
+   时手指必然串键）。配色只分四档：数字（深色粗体）/ 运算符（浅蓝底）/
+   函数（淡蓝斜体）/ 动作（暖色：AC、←）。 */
+#fnkbd{display:flex; flex-direction:column; gap:6px; min-height:0}
+#fnkbd[hidden]{display:none}
+/* ⚠ 切换必须走类，不能只靠 `hidden` 属性：#casio 自己写了 display:flex，
+   作者样式压过 UA 的 [hidden]{display:none}，结果"隐藏"了还在占位 ——
+   1.0.9 第一次截图就是键盘上面多出一条空白皮肤条、底部按键被挤出可视区。 */
+#sec-kbd.fn #casio{display:none}
+#sec-kbd.fn #casio-screen{margin:0}
+#fnkbd .fgrid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px}
+#fnkbd .fgrid button{
+  height:34px; min-width:0; padding:0 2px; border-radius:8px;
+  border:1px solid var(--line); background:#fff; color:var(--ink);
+  font:13px/1 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+#fnkbd .fgrid button:active{background:#e6eefc; transform:none}
+#fnkbd .fgrid button.num{font-weight:600; font-size:15px}
+#fnkbd .fgrid button.op{background:#f2f6fc; color:#24406e; font-weight:600}
+#fnkbd .fgrid button.fn{background:#f8faff; color:#2f6fed; font-style:italic; font-size:12.5px}
+#fnkbd .fgrid button.act{background:#fff7ec; color:#8a4a12; font-weight:600}
+#fnkbd #fn-draw{height:36px; font-size:14px}
+@media (max-width:520px){
+  #fnkbd .fgrid{gap:4px}
+  #fnkbd .fgrid button{height:31px; font-size:12.5px; border-radius:7px}
+  #fnkbd .fgrid button.num{font-size:14px}
+  #fnkbd .fgrid button.fn{font-size:12px}
+  #fnkbd #fn-draw{height:34px}
+}
+
 #stage{flex:1; position:relative; min-width:0; background:#fff; overflow:hidden}
 #plot{position:absolute; inset:0}
 #plot svg{display:block}
@@ -285,8 +318,8 @@ body.ink-big #ink-bar button{min-width:78px}
     <p id="hint" class="hint">滚轮缩放坐标轴 · 按住左键拖动平移 · 双击复位</p>
     </div><!-- /#side-scroll -->
 
-    <section>
-      <h3>计算器键盘 <span class="sub">SHIFT=黄字</span></h3>
+    <section id="sec-kbd">
+      <h3 id="kbd-title">计算器键盘 <span class="sub">SHIFT=黄字</span></h3>
       <div id="casio">
         <div id="casio-screen"><span class="flag" id="casio-flag"></span><span id="casio-line"></span></div>
         <div id="casio-body">
@@ -300,6 +333,12 @@ body.ink-big #ink-bar button{min-width:78px}
             <option value="cw">fx-991CN CW</option>
           </select>
         </div>
+      </div>
+      <!-- 1.0.9：安卓/触屏专用函数键盘（plot.js 的 MOBILE_KBD 分支往这里建键）。
+           #casio-screen 那块"机器读的一行"由 JS 搬进这个容器，不复制第二份 DOM。 -->
+      <div id="fnkbd" hidden>
+        <div class="fgrid" id="fn-grid"></div>
+        <button id="fn-draw" class="primary" type="button">绘制</button>
       </div>
     </section>
   </aside>

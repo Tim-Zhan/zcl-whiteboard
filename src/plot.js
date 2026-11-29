@@ -707,7 +707,111 @@ function pressKey(main, s2tex) {
   insertTex(tex);
 }
 
-(function initCasio() {
+/* ══════════════════════════════════════════════════════════════════════════════
+   专用函数键盘（1.0.9，安卓/触屏）
+
+   为什么换掉卡西欧皮肤键盘：那是**桌面**的画法 —— 1280 宽的侧栏放得下 298px 的
+   机身图，键距 47px；手机侧栏只有 190px 宽，真机皮肤的键距缩到 22px，
+   手指必然串键，而且 SHIFT 层（黄字）在触屏上根本没人会用。
+   这里换成**按功能分组的格子键盘**：数字 / 运算符 / 括号 / 常用函数 / 编辑键，
+   每个键一个 TeX 片段，直接进 MathLive 的 2D 数学域（插入的样子=排版的样子）。
+
+   桌面（Electron）仍走卡西欧皮肤那条路 —— `MOBILE_KBD` 只在安卓/触屏 UA
+   或显式 `?kbd=fn` 时为真，所以同一份 plot.js 两端各用各的输入法。
+   ══════════════════════════════════════════════════════════════════════════════ */
+const MOBILE_KBD = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent)
+  || /[?&]kbd=fn\b/.test(location.search);
+
+/* [标签, 插入的 TeX, 样式类, 无障碍标题] —— 顺序即视觉顺序（5 列） */
+const FN_KEYS = [
+  ["AC",   "@ac", "act", "清空表达式"],
+  ["←",    "@bs", "act", "退格"],
+  ["( )",  "\\left(#?\\right)", "op", "括号（成对插入）"],
+  [",",    ",",   "op", "逗号（函数多参数）"],
+  ["÷",    "\\div", "op", "除"],
+
+  ["7", "7", "num"], ["8", "8", "num"], ["9", "9", "num"],
+  ["×", "\\times", "op", "乘"],
+  ["^", "^{#?}", "op", "乘方 / 上标"],
+
+  ["4", "4", "num"], ["5", "5", "num"], ["6", "6", "num"],
+  ["−", "-", "op", "减"],
+  ["√", "\\sqrt{#?}", "fn", "平方根"],
+
+  ["1", "1", "num"], ["2", "2", "num"], ["3", "3", "num"],
+  ["+", "+", "op", "加"],
+  ["x²", "^{2}", "fn", "平方"],
+
+  ["0", "0", "num"], [".", ".", "num"],
+  ["x", "x", "op", "自变量 x"],
+  ["π", "\\pi", "fn", "圆周率 π"],
+  ["e", "e", "fn", "自然常数 e"],
+
+  ["sin", "\\sin\\left(#?\\right)", "fn", "sin"],
+  ["cos", "\\cos\\left(#?\\right)", "fn", "cos"],
+  ["tan", "\\tan\\left(#?\\right)", "fn", "tan"],
+  ["ln",  "\\ln\\left(#?\\right)",  "fn", "自然对数 ln"],
+  ["log", "\\log\\left(#?\\right)", "fn", "常用对数 log"],
+
+  ["|x|", "\\left|#?\\right|", "fn", "绝对值"],
+  ["1/x", "\\frac{1}{#?}", "fn", "倒数"],
+  ["∫dx", "\\int_{#?}^{#?}(#?)dx", "fn", "定积分"],
+  ["³√", "\\sqrt[3]{#?}", "fn", "立方根"],
+  ["sin⁻¹", "\\arcsin\\left(#?\\right)", "fn", "反正弦"],
+];
+
+function buildFnKeyboard() {
+  const box = $("#fnkbd");
+  if (!box) return;
+  const grid = document.getElementById("fn-grid");
+  if (!grid) return;
+
+  /* 那块"机器读的一行"（#casio-screen）在两套键盘里是同一个语义 ——
+     直接把它搬过来复用，而不是再复制一份 DOM（复制就会出现重复 id，
+     syncScreen() 只会更新第一个）。 */
+  const screen = document.getElementById("casio-screen");
+  if (screen && screen.parentNode !== box) box.insertBefore(screen, box.firstChild);
+
+  grid.innerHTML = "";
+  FN_KEYS.forEach(([label, tex, cls, title]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "fk " + (cls || "");
+    b.dataset.k = tex;
+    b.textContent = label;
+    if (title) b.title = title;
+    b.setAttribute("aria-label", title || label);
+    /* 不抢焦点：MathLive 的光标一旦失焦，insert 会插到错误的位置。
+       只用 click（触摸与鼠标都发），不要 touchstart+click 双绑 —— 那会插两次。 */
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => pressKey(tex));
+    grid.appendChild(b);
+  });
+
+  const draw = document.getElementById("fn-draw");
+  if (draw && !draw._wbWired) {
+    draw._wbWired = true;
+    draw.addEventListener("mousedown", (e) => e.preventDefault());
+    draw.addEventListener("click", () => pressKey("@eq"));
+  }
+
+  /* 用类而不是 hidden：见 plot.html 里 #sec-kbd.fn 那段注释 */
+  const sec = document.getElementById("sec-kbd");
+  if (sec) sec.classList.add("fn");
+
+  /* 顶部表达式框旁边那个「绘制」在手机上会和键盘底下的 #fn-draw 重复 ——
+     两个主按钮相距不到 200px，用户会犹豫点哪个（键盘底那个跟着手指走，留着）。
+     顶部只留「清空」。桌面不跑这里，所以桌面的 #btn-add 一个字节都不动。 */
+  const addBtn = document.getElementById("btn-add");
+  if (addBtn) addBtn.style.display = "none";
+  box.hidden = false;
+  const h = document.getElementById("kbd-title");
+  if (h) h.innerHTML = '函数键盘 <span class="sub">数字 / 运算符 / 括号 / 常用函数 · 点「绘制」出图</span>';
+  syncScreen();
+}
+
+(function initKeyboard() {
+  if (MOBILE_KBD) { buildFnKeyboard(); return; }
   try {
     const v = localStorage.getItem("wb.casioSkin");
     if (v && CASIO_SKINS[v]) KB.skin = v;

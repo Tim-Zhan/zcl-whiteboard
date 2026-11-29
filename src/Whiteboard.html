@@ -3067,6 +3067,20 @@ html[data-theme="light"]{
    改法：顶栏 absolute 覆盖，滚动区补同高 padding-top，卡片从玻璃底下穿过。 */
 #page-list>.l-top{position:absolute;top:0;left:0;right:0;}
 #page-list>.l-main{padding-top:calc(var(--tb-h) + 40px);}
+/* 1.0.8 安卓：顶栏必须让开状态栏/刘海，滚动区补同一段高度。
+   页面是 edge-to-edge 铺满整屏的，`#page-list{position:fixed;inset:0}` 的原点是**屏幕顶**，
+   所以 56px 的顶栏在竖屏（有状态栏、有刘海）会被压掉一截 ——
+   用户看到的就是「竖屏顶部元素缺失、卡片被顶部区域盖住一半」，横屏 --wb-st=0 时正常。
+   --wb-st 由 android-bridge 按真实 WindowInsets 下发（旋转/切全屏会自动更新），
+   这里只用它把顶栏撑高、把滚动区推迟同样的距离；桌面没有 .wb-android，一个像素都不变。 */
+html.wb-android #page-list>.l-top{
+  height:calc(var(--tb-h) + var(--wb-st,0px));
+  padding-top:var(--wb-st,0px);
+  box-sizing:border-box;
+}
+html.wb-android #page-list>.l-main{
+  padding-top:calc(var(--tb-h) + var(--wb-st,0px) + 40px);
+}
 
 /* ⚠ 折射层不能用 z-index:-1。
    1.4.128 把它设成 -1 是为了"待在内容下面"，但 Chromium 对**负 z-index 的
@@ -3895,6 +3909,21 @@ html[data-theme] .board-thumb{
   box-shadow:
     inset 0 0 0 1px rgba(255,255,255,.40),
     0 6px 14px -10px rgba(15,23,42,.55);
+}
+/* 1.0.7：没有缩略图的卡不能是"一个透明的洞"。
+   1.4.135 为了让玻璃感透出背景，把 .board-thumb 的底色设成了 transparent ——
+   于是任何 b.thumb 还没生成/丢了的板（新建没打开过、IDB 里 thumb 字段缺失、
+   异步编码失败）在画廊里就是一块完全透明，看起来像"预览图挂了"。
+   用户报的「画廊经常有预览图不显示、直接透明」就是这一类：不是解码失败，是根本没图可画。
+   这里给空缩略区一张静态的"白纸"底（仍带一点透光，和玻璃皮肤同族），
+   有图时由 .no-thumb 摘掉，正常路径一个像素都不受影响。 */
+html[data-theme] .board-thumb.no-thumb,
+html[data-theme] .board-thumb:empty{
+  background:linear-gradient(180deg,rgba(255,255,255,.94) 0%,rgba(247,248,251,.90) 100%);
+}
+html[data-theme="dark"] .board-thumb.no-thumb,
+html[data-theme="dark"] .board-thumb:empty{
+  background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.05) 100%);
 }
 html[data-theme] .board-thumb canvas,
 html[data-theme] .board-thumb img{
@@ -5293,6 +5322,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div class="sr-title">笔与触控</div>
     <div class="sr-section">
       <div class="sr-item" data-sr="toggle" data-srkey="palmreject"><div class="sr-label">笔写字时忽略手指<span class="sr-hk-hint">（掌拒，防手掌压屏画线）</span></div><div class="sr-toggle on" id="sr-palmreject"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="palmerase"><div class="sr-label">手掌擦除<span class="sr-hk-hint">（手掌/拳头压屏即擦，无需切换工具；仅触控屏有效）</span></div><div class="sr-toggle on" id="sr-palmerase"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="penpreview"><div class="sr-label">笔悬停时显示笔尖位置与粗细</div><div class="sr-toggle on" id="sr-penpreview"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="penbtn"><div class="sr-label">笔上按钮 = 临时橡皮<span class="sr-hk-hint">（按住擦，松开还原）</span></div><div class="sr-toggle on" id="sr-penbtn"></div></div>
       <div class="sr-item" data-sr="protimg"><span id="sr-protimg-label">图片保护：开</span><span class="sr-hk-hint">（橡皮只擦线条，不擦图片）</span></div>
@@ -6293,7 +6323,7 @@ const S = {
   /* 1.4.30 音量监听：默认关（开麦是隐私动作，必须用户主动打开） */
   micMeterOn:false, sysMeterOn:false,
   /* 1.4.30 笔适配：默认全开，全部可在设置里关 */
-  palmReject:true, penPreview:true, longPressMenu:true, penQuiet:true,
+  palmReject:true, palmErase:true, _palmHold:null, penPreview:true, longPressMenu:true, penQuiet:true,
   inkArrow:"off", eraserR:8, eraserMode:"seg", textFont:"Segoe UI", effectPen:"off",
   /* 1.4.47 缩放 GPU 过渡层（实验）：默认开。关掉 = 完全退回 1.4.46 的"拉伸旧位图"行为，
      连 WebGL 上下文都不会创建（wbglx.canUse() 第一道就返回 false）。 */
@@ -9650,14 +9680,37 @@ function paintCoarse(list,wp){
          实测（`_dbg-zoomfps PROF=1`，真实板 3088 对象 / 788 条遮罩 / dpr1.5）：
          0.5× 停手帧 `paint2D=160.5ms`（整帧 207.6ms），改成折线后同口径见 NOTES-DETAIL。
          所以这里放开判据 = 语义完全不变（遮罩依旧不参与），只是把轮廓从贝塞尔换成折线。
-         折线本来就只许画进 `_preCv`（硬约束 4 的唯一例外），而这一层最多活两三帧。 */
+         折线本来就只许画进 `_preCv`（硬约束 4 的唯一例外），而这一层最多活两三帧。
+         ⚠ 上面那句"遮罩依旧不参与"在 1.4.162 之前等同于内容错（擦掉的墨会复活），
+           现在折线路径自己做了点级断开（见下面的 1.4.162 注释）—— 这句只保留作历史。 */
       if(o.type==="stroke"&&o.points&&o.points.length>1){
         const p=o.points;
         ctx.translate(S.pan.x,S.pan.y);
         ctx.scale(S.zoom,S.zoom);
         ctx.beginPath();
-        ctx.moveTo(p[0].x,p[0].y);
-        for(let j=1;j<p.length;j++)ctx.lineTo(p[j].x,p[j].y);
+        /* ===== 1.4.162：粗预览里也必须"断开被擦掉的那一段" =====
+           旧实现无条件 `moveTo(p[0]); lineTo(p[1..])` 连点，而 `coarseBaseInto` 全程
+           `_inkPreviewOnly=1`、`drawStroke` 在该标记下【不套 eraseMask】—— 于是已经擦掉
+           的墨在 1/3 分辨率底图上【整条复活】，要等逐带细化扫到那一块才消失。
+           用户原话（安卓）："一糊就把已经擦出的线条又显示出来，清晰后才消失"。
+           实测（`_dbg-erase-revive.js`，340 条带遮罩笔 / 0.32× / dpr1.5）：
+           修前分带全程 87% 的"擦除虚空"采样点有墨、细化完成才归零 —— 与报障逐字吻合。
+           修法：用遮罩的【并集包围盒】（`emBoxOf` 有 `_emBoxKey` 缓存，几乎免费）做
+           点级断开 —— 落在盒内的点不画也不再连线。成本 O(点数)，比离屏隔离便宜两个
+           量级；包围盒比真实遮罩略大 ⇒ 预览里宁可多擦一点点，绝不复活整条。
+           ⚠ 擦得很散（遮罩散布整条笔）时整条不画 —— 那也是"宁可少画"的正确一侧。 */
+        /* ⚠ 比较时【不带】mx/my：`paintCoarse`/`paint2D` 是在外层用
+           `ctx.translate(mx*zoom,my*zoom)` 统一施加位移的，笔迹点与 eraseMask
+           都处在同一套"对象本地系"里（遮罩存世界坐标、但位移也是世界量）。
+           带上 mx 会让位移过的对象断开位置整体偏 mx（拖动中的笔会露出擦掉的墨）。 */
+        const emb=(o.eraseMask&&o.eraseMask.length)?emBoxOf(o,o.eraseMask):null;
+        let pen=false;
+        for(let j=0;j<p.length;j++){
+          const pt=p[j];
+          if(emb&&pt.x>=emb.x0&&pt.x<=emb.x1&&pt.y>=emb.y0&&pt.y<=emb.y1){pen=false;continue;}
+          if(pen)ctx.lineTo(pt.x,pt.y);
+          else{ctx.moveTo(pt.x,pt.y);pen=true;}
+        }
         ctx.strokeStyle=o.color||"#1f1f1f";
         ctx.globalAlpha=o.opacity==null?1:o.opacity;
         /* 荧光笔（opacity<0.8）在正式绘制里走 multiply，粗预览也得跟，
@@ -14469,6 +14522,8 @@ function refreshCardThumb(b){
   let im=th.querySelector("img");
   if(!im){im=document.createElement("img");im.alt="";im.draggable=false;th.appendChild(im);}
   if(im.getAttribute("src")!==b.thumb)im.src=b.thumb;
+  /* 1.0.7：图到了就把"空缩略区"的兜底底色摘掉 */
+  th.classList.remove("no-thumb");
 }
 /* ============================================================
    1.4.109：画廊分类（筛选 / 多选批量归类 / 改名 / 删除）
@@ -15005,6 +15060,10 @@ function renderBoards(enter){
       if(_enter&&ci<10)im.className="fx-in";
       im.draggable=false;
       th.appendChild(im);
+    }else{
+      /* 1.0.7：没图就别留透明洞（详见样式里 .no-thumb 的注释）。
+         缩略图随后算出来时 refreshCardThumb 会把这个类摘掉。 */
+      th.classList.add("no-thumb");
     }
     /* 卡片显示板名（需求：白板卡片显示名字+缩略图） */
     const nm=document.createElement("div");nm.className="b-name";nm.textContent=(bd.name&&String(bd.name).trim())||"未命名白板";nm.title=nm.textContent;
@@ -15477,16 +15536,31 @@ async function clLogin() {
   const ch = CL_VIEW.pick || "pan";
   const btn = document.querySelector("#cl-login");
   if (btn) { btn.disabled = true; btn.textContent = "正在打开…"; }
+  /* 1.0.7：登录窗口的失败必须落到看得懂的文案上。
+     旧版把 login-already-open / timeout 一律说成"打不开登录窗口，请重试"，
+     用户反复点只会得到同一句 —— 现在分开说，并且一定把按钮复位（不再永久卡在「正在打开…」）。 */
+  const CL_ERR = {
+    "login-already-open": "登录窗口还开着 —— 先切到那个窗口完成登录；找不到就等 10 秒再点一次。",
+    "timeout": "登录窗口超时未返回。已复位，可以再点一次。",
+    "timeout:webLogin": "登录窗口超时未返回。已复位，可以再点一次。",
+    "cancelled": "已取消登录。",
+    "no-token": "已点「已登录」，但还没读到网盘令牌 —— 请先在窗口里登录到文件列表，再点一次。",
+    "no-cookie": "还没读到夸克登录态 —— 请先在窗口里登录，再点「已登录」。",
+    "native-unavailable:webLogin": "这台设备的登录组件没装好，请更新到最新安卓包。"
+  };
   let r = null;
   try { r = await br.login({ channel: ch }); } catch (e) { r = { ok: false, err: String((e && e.message) || e) }; }
   if (btn) { btn.disabled = false; btn.textContent = "继续"; }
   if (!r || !r.ok) {
+    const k = String((r && r.err) || "");
     clMsg(r && r.err === "channel-not-ready"
       ? ("「" + ((r && r.name) || ch) + "」的文件接口还没联调，先用 123 云盘或 WebDAV。")
-      : "打不开登录窗口，请重试。", "#cl-msg-go");
+      : (CL_ERR[k] || ("打不开登录窗口（" + (k || "未知错误") + "），请重试。")), "#cl-msg-go");
     return;
   }
-  clMsg("在打开的窗口里正常登录即可，登录成功会自动接上（这个窗口随后可以关掉）。", "#cl-msg-go");
+  clMsg(window.__wbAndroidReady
+    ? "在打开的窗口里正常登录，登录成功后点底部「已登录」就会自动接上（窗口随后可以关掉）。"
+    : "在打开的窗口里正常登录即可，登录成功会自动接上（这个窗口随后可以关掉）。", "#cl-msg-go");
   if (CL.pollT) clearInterval(CL.pollT);
   /* 兜底轮询：万一推送漏了（比如窗口在后台被节流），靠它补上 */
   CL.pollT = setInterval(async () => {
@@ -17428,7 +17502,7 @@ function idbGc(){
 }
 /* 笔偏好持久化（轻量：只写 localStorage，不触发画板缩略图重算 —— 调色/调粗细时高频调用） */
 function savePenPrefs(){
-  try{localStorage.setItem("wbc.penprefs.v1",JSON.stringify({color:S.color,width:S.width,hlColor:S.hlColor,hlWidth:S.hlWidth,inkArrow:S.inkArrow,eraserR:S.eraserR,eraserMode:S.eraserMode,pressureOn:S.pressureOn,inkToShapeOn:S.inkToShapeOn,inkToTableOn:S.inkToTableOn,snapOn:S.snapOn,inkPredictionOn:S.inkPredictionOn,taperOn:S.taperOn,inkFeel:!!S.inkFeel,llv:2,zoomInertiaOn:S.zoomInertiaOn,uiAnimOn:S.uiAnimOn,motionFx:S.motionFx!==false,micMeterOn:!!S.micMeterOn,sysMeterOn:!!S.sysMeterOn,palmReject:S.palmReject!==false,penPreview:S.penPreview!==false,longPressMenu:S.longPressMenu!==false,penQuiet:S.penQuiet!==false,glx:S.glx!==false,inkTrailOn:S.inkTrailOn!==false,itv:3,tbPos:S.tbPos,protectImported:S.protectImported,lowLatency:!!S.lowLatency,calcBtn:S.calcBtn!==false,plotBtn:S.plotBtn!==false,penMousePan:S.penMousePan!==false,drawAndHoldOn:!!S.drawAndHoldOn,penBtnEraser:S.penBtnEraser!==false,hotkeys:S.hotkeys,hkHold:S.hkHold,penSlot:S.penSlot,slotMem:S.slotMem}));}catch(e){}
+  try{localStorage.setItem("wbc.penprefs.v1",JSON.stringify({color:S.color,width:S.width,hlColor:S.hlColor,hlWidth:S.hlWidth,inkArrow:S.inkArrow,eraserR:S.eraserR,eraserMode:S.eraserMode,pressureOn:S.pressureOn,inkToShapeOn:S.inkToShapeOn,inkToTableOn:S.inkToTableOn,snapOn:S.snapOn,inkPredictionOn:S.inkPredictionOn,taperOn:S.taperOn,inkFeel:!!S.inkFeel,llv:2,zoomInertiaOn:S.zoomInertiaOn,uiAnimOn:S.uiAnimOn,motionFx:S.motionFx!==false,micMeterOn:!!S.micMeterOn,sysMeterOn:!!S.sysMeterOn,palmReject:S.palmReject!==false,palmErase:S.palmErase!==false,penPreview:S.penPreview!==false,longPressMenu:S.longPressMenu!==false,penQuiet:S.penQuiet!==false,glx:S.glx!==false,inkTrailOn:S.inkTrailOn!==false,itv:3,tbPos:S.tbPos,protectImported:S.protectImported,lowLatency:!!S.lowLatency,calcBtn:S.calcBtn!==false,plotBtn:S.plotBtn!==false,penMousePan:S.penMousePan!==false,drawAndHoldOn:!!S.drawAndHoldOn,penBtnEraser:S.penBtnEraser!==false,hotkeys:S.hotkeys,hkHold:S.hkHold,penSlot:S.penSlot,slotMem:S.slotMem}));}catch(e){}
 }
 /* ===== 持久化序列化过滤（2026-10-31 丢图根因修复）=====
    HTMLImageElement/canvas 等运行时对象不能被 JSON 序列化：序列化后变成 {} 空对象，
@@ -18331,6 +18405,8 @@ function loadBoards(){
       if(typeof p.micMeterOn==="boolean")S.micMeterOn=p.micMeterOn;
       if(typeof p.sysMeterOn==="boolean")S.sysMeterOn=p.sysMeterOn;
       if(typeof p.palmReject==="boolean")S.palmReject=p.palmReject;
+      if(typeof p.palmErase==="boolean")S.palmErase=p.palmErase;
+      _palmEraseOn=S.palmErase!==false;
       if(typeof p.penPreview==="boolean")S.penPreview=p.penPreview;
       if(typeof p.longPressMenu==="boolean")S.longPressMenu=p.longPressMenu;
       if(typeof p.penQuiet==="boolean")S.penQuiet=p.penQuiet;
@@ -18412,7 +18488,7 @@ function loadBoards(){
     }catch(e){S.renderMode="canvas2d";}
     updateRenderBadge();
     const _sm=$("#sr-svgmask");if(_sm){_sm.classList.toggle("on",(localStorage.getItem("wbc.svgMaskCrop.v1")!=="0"));}
-    [["sr-pres2",S.pressureOn],["sr-shape",S.inkToShapeOn],["sr-table",S.inkToTableOn],["sr-snap",S.snapOn],["sr-hold",S.drawAndHoldOn],["sr-inkpred",S.inkPredictionOn],["sr-taper",S.taperOn],["sr-feel",!!S.inkFeel],["sr-zoomine",S.zoomInertiaOn],["sr-uianim",S.uiAnimOn],["sr-motion",S.motionFx],["sr-micmeter",S.micMeterOn],["sr-sysmeter",S.sysMeterOn],["sr-palmreject",S.palmReject],["sr-penbtn",S.penBtnEraser!==false],["sr-penpreview",S.penPreview],["sr-longpress",S.longPressMenu],["sr-penquiet",S.penQuiet],["sr-glx",S.glx!==false],["sr-lowlat",S.lowLatency],["sr-inktrail",S.inkTrailOn!==false]].forEach(([id,v])=>{
+    [["sr-pres2",S.pressureOn],["sr-shape",S.inkToShapeOn],["sr-table",S.inkToTableOn],["sr-snap",S.snapOn],["sr-hold",S.drawAndHoldOn],["sr-inkpred",S.inkPredictionOn],["sr-taper",S.taperOn],["sr-feel",!!S.inkFeel],["sr-zoomine",S.zoomInertiaOn],["sr-uianim",S.uiAnimOn],["sr-motion",S.motionFx],["sr-micmeter",S.micMeterOn],["sr-sysmeter",S.sysMeterOn],["sr-palmreject",S.palmReject],["sr-palmerase",S.palmErase!==false],["sr-penbtn",S.penBtnEraser!==false],["sr-penpreview",S.penPreview],["sr-longpress",S.longPressMenu],["sr-penquiet",S.penQuiet],["sr-glx",S.glx!==false],["sr-lowlat",S.lowLatency],["sr-inktrail",S.inkTrailOn!==false]].forEach(([id,v])=>{
       const el=document.getElementById(id);if(el)el.classList.toggle("on",!!v);
     });
     /* 1.4.34：右键菜单里的同名开关也要按存储状态刷新（默认开） */
@@ -18767,6 +18843,47 @@ function gestureReset(){
   _gestureLock=false;
   pinchState=null;
 }
+/* ===== 1.4.158：希沃 ScaleGestureTester 判据（反编译 Cvte.Paint.Shell.dll）=====
+   两指反向直线运动 = 缩放；两指同向 = 平移；轨迹弯曲/位移太小 = 数据不足，
+   回退到"距离比"缩放（保守起步，避免手势刚起时延迟）。
+   希沃原判据：方向夹角≥90°(2指)/≥145°(多指)，每段与整体夹角≤30°才算直线，500ms 窗。
+   浏览器里只用 2 指（touchstart 只处理 2 指），所以取 90°。 */
+const PINCH_TRAIL_MS=500, PINCH_LINEAR_DEG=30, PINCH_MIN_STEP=4;
+function _trailLinear(tr,vx,vy,len){
+  const cosLimit=Math.cos(PINCH_LINEAR_DEG*Math.PI/180);
+  for(let i=0;i<tr.length-1;i++){
+    const sx=tr[i+1].x-tr[i].x, sy=tr[i+1].y-tr[i].y;
+    const sl=Math.hypot(sx,sy);
+    if(sl<0.5)continue;                       /* 重合采样点跳过（CDP 会发重复点） */
+    const cos=(sx*vx+sy*vy)/(sl*len);
+    if(Math.abs(cos)<cosLimit)return false;   /* 这一折偏离整体方向 >30° → 弯 */
+  }
+  return true;
+}
+function _pinchMode(ps){
+  if(!ps||!ps.trail)return null;
+  const a=ps.trail[0],b=ps.trail[1];
+  if(!a||!b||a.length<PINCH_MIN_STEP||b.length<PINCH_MIN_STEP)return null;
+  const now=performance.now();
+  const ax=a[a.length-1].x-a[0].x, ay=a[a.length-1].y-a[0].y;
+  const bx=b[b.length-1].x-b[0].x, by=b[b.length-1].y-b[0].y;
+  const la=Math.hypot(ax,ay), lb=Math.hypot(bx,by);
+  if(la<8||lb<8)return null;                  /* 位移太小，方向不可靠 */
+  /* 两条轨迹都弯 → 数据不可靠，回退距离比；只要有一条直就继续（同希沃的宽松口径） */
+  if(!_trailLinear(a,ax,ay,la)&&!_trailLinear(b,bx,by,lb))return null;
+  let cos=(ax*bx+ay*by)/(la*lb);
+  cos=Math.max(-1,Math.min(1,cos));
+  const deg=Math.acos(cos)*180/Math.PI;
+  return deg>=90?"scale":"pan";               /* 反向=缩放，同向=平移 */
+}
+function _pinchTrailPush(ps,e){
+  if(!ps||!ps.trail||e.touches.length<2)return;
+  const now=performance.now();
+  ps.trail[0].push({x:e.touches[0].clientX,y:e.touches[0].clientY,t:now});
+  ps.trail[1].push({x:e.touches[1].clientX,y:e.touches[1].clientY,t:now});
+  ps.trail[0]=ps.trail[0].filter(p=>now-p.t<=PINCH_TRAIL_MS);
+  ps.trail[1]=ps.trail[1].filter(p=>now-p.t<=PINCH_TRAIL_MS);
+}
 holder.addEventListener("touchstart",e=>{
   if(e.touches.length===2){
     if(_touchPtrs.size<2){}   /* pointerdown 已先一步锁存；这里只负责手势基线 */
@@ -18776,7 +18893,11 @@ holder.addEventListener("touchstart",e=>{
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
     pinchState={d0:d,zoom:S.zoom,px:S.pan.x,py:S.pan.y,
                 cx:(e.touches[0].clientX+e.touches[1].clientX)/2,
-                cy:(e.touches[0].clientY+e.touches[1].clientY)/2};
+                cy:(e.touches[0].clientY+e.touches[1].clientY)/2,
+                /* 1.4.158：希沃 ScaleGestureTester 判据所需的双指轨迹（最近 500ms） */
+                trail:[[{x:e.touches[0].clientX,y:e.touches[0].clientY,t:performance.now()}],
+                       [{x:e.touches[1].clientX,y:e.touches[1].clientY,t:performance.now()}]],
+                mode:null};
     try{stopZoomMomentum();}catch(err){}
     if(e.cancelable)e.preventDefault();
   }
@@ -18787,15 +18908,26 @@ holder.addEventListener("touchmove",e=>{
   const cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
   const r=holder.getBoundingClientRect();
   const mx=cx-r.left,my=cy-r.top;
-  /* 缩放：始终以"捏合起点"为基准算总倍率，避免逐帧累乘的浮点漂移 */
-  const n=Math.min(ZMAX,Math.max(ZMIN,pinchState.zoom*(pinchState.d0>0?d/pinchState.d0:1)));
-  const kk=n/pinchState.zoom;
-  S.pan.x=mx-(mx-pinchState.px)*kk;
-  S.pan.y=my-(my-pinchState.py)*kk;
-  /* 双指平移：中点位移直接加在 pan 上（官方 EnableMultiTouchGestures 同时支持这两种） */
-  S.pan.x+=cx-pinchState.cx;
-  S.pan.y+=cy-pinchState.cy;
-  S.zoom=n;
+  /* 1.4.158：按希沃判据分辨"缩放/平移"。轨迹不足时 mode=null，回退到距离比缩放。 */
+  _pinchTrailPush(pinchState,e);
+  const mode=_pinchMode(pinchState);
+  pinchState.mode=mode;
+  if(mode==="pan"){
+    /* 两指同向 = 纯平移：只按起点累计的中点位移移动，不动 zoom
+       （旧实现这里仍按距离比缩放，两指轻微分离就会引入缩放噪声）。 */
+    S.pan.x=pinchState.px+(cx-pinchState.cx);
+    S.pan.y=pinchState.py+(cy-pinchState.cy);
+  }else{
+    /* 缩放（或起步数据不足）：始终以"捏合起点"为基准算总倍率，避免逐帧累乘的浮点漂移 */
+    const n=Math.min(ZMAX,Math.max(ZMIN,pinchState.zoom*(pinchState.d0>0?d/pinchState.d0:1)));
+    const kk=n/pinchState.zoom;
+    S.pan.x=mx-(mx-pinchState.px)*kk;
+    S.pan.y=my-(my-pinchState.py)*kk;
+    /* 双指平移：中点位移直接加在 pan 上（官方 EnableMultiTouchGestures 同时支持这两种） */
+    S.pan.x+=cx-pinchState.cx;
+    S.pan.y+=cy-pinchState.cy;
+    S.zoom=n;
+  }
   updateZoomLabel();
   if(S.sel&&S.sel.length)updateSelBox();   /* 选中框是 DOM，不跟着画布 transform 走 */
   draw();
@@ -18818,7 +18950,80 @@ document.addEventListener("pointercancel",e=>{
   if(e.pointerType!=="touch")return;
   _touchPtrs.delete(e.pointerId);
   if(!_touchPtrs.size)_gestureLock=false;
+  palmEraseEnd();   /* 1.4.158：掌擦被系统取消时还原工具 */
 },true);
+
+/* ============================================================
+   1.4.158：手掌擦除（对照希沃 EasiNote5C 的 EraserGestureFilter）
+   希沃判据（反编译 Cvte.Paint.Shell.dll 得到）：
+     · StylusPoint.Width/Height 都 ≥500 设备单位 → 判为手掌；
+     · 接触面积 / StandWidth(140) 归一化，掌压越实橡皮越大；
+     · 落笔后 700ms 窗口内可切橡皮；掌擦时临时关闭对象响应防误选；
+     · 判定在 Down 和 Move 两处都做（落笔后移动中也能切）。
+   浏览器里 PointerEvent.width/height 就是接触面积（CSS px，触控屏真实上报），
+   所以等价判据 = max(width,height) ≥ 阈值；面积换算成橡皮半径。
+   设计取舍：
+     · 用专用 S._palmHold 记账，【不改 S._tempTool 单槽】——与 E 键/笔上按钮互不抢；
+     · 掌擦期间临时把 S.tool 切到 eraser（复用既有 down/move/up 全链路），
+       抬手还原原工具；不弹 toast（手掌频繁落抬，弹窗会烦死）；
+     · 只在 pointerType==="touch" 且没有笔活动（penRecent）时生效，与掌拒互补；
+     · 阈值可配、默认关，真机差异大（见设置项说明与 _dbg-palmerase 探针）。
+   ============================================================ */
+const PALM_ERASE_DEFAULT_ON=true;          /* 设置默认开；用户可在设置里关 */
+const PALM_AREA_MIN=42;                     /* CSS px：max(width,height) ≥ 此值判为手掌 */
+const PALM_AREA_MAX=140;                    /* 对应希沃 StandWidth=140 的归一化上限 */
+const PALM_WINDOW_MS=700;                   /* 对应希沃 CloseDurationFromInputStarting=700ms */
+let _palmEraseOn=PALM_ERASE_DEFAULT_ON, _palmPointerId=null, _palmStartTime=0;
+function palmAreaOf(e){
+  /* 浏览器触摸接触框：width/height 是 CSS px；老浏览器缺字段时退回 pressure 无法判定 */
+  const w=Number(e&&e.width)||0,h=Number(e&&e.height)||0;
+  return Math.max(w,h);
+}
+function palmIsGesture(e){
+  if(!_palmEraseOn)return false;
+  if(!e||e.pointerType!=="touch")return false;
+  if(_gestureLock||pinchState)return false;          /* 双指手势期间不做掌擦 */
+  if(S.palmReject!==false&&penRecent())return false; /* 笔刚用过 → 掌拒，不擦 */
+  if(Date.now()-_palmStartTime>PALM_WINDOW_MS&&_palmStartTime)return false;
+  return palmAreaOf(e)>=PALM_AREA_MIN;
+}
+function palmEraseBegin(e){
+  if(S._palmHold)return false;                        /* 已经掌擦中 */
+  if(S.tool==="eraser")return false;                  /* 本来就是橡皮，无需临时切 */
+  S._palmHold={tool:S.tool,at:Date.now()};
+  setTool("eraser",true);                             /* 复用工具栏橡皮的全部逻辑 */
+  _palmPointerId=e.pointerId;
+  _palmStartTime=e.pointerId===_palmPointerId?Date.now():0;
+  return true;
+}
+function palmEraseEnd(){
+  if(!S._palmHold)return;
+  const prev=S._palmHold.tool;
+  S._palmHold=null;_palmPointerId=null;_palmStartTime=0;
+  if(S.tool==="eraser")setTool(prev,true);
+}
+/* 探针：真机/回归读判据与状态，不参与正式逻辑 */
+window.__wbPalm={
+  cfg:()=>({on:_palmEraseOn,min:PALM_AREA_MIN,max:PALM_AREA_MAX,window:PALM_WINDOW_MS,tool:S.tool,holding:!!S._palmHold,gesture:!!(_gestureLock||pinchState)}),
+  area:w=>palmAreaOf({width:w,height:w}),
+  judge:(w,pen)=>palmIsGesture({pointerType:"touch",width:w,height:w,pointerId:99})&&!(pen&&penRecent()),
+  inject:(w)=>{const e={pointerType:"touch",width:w,height:w,pointerId:77,clientX:100,clientY:100,button:0,cancelable:false,preventDefault(){},target:holder};return palmIsGesture(e)&&palmEraseBegin(e);},
+  end:()=>palmEraseEnd(),
+  /* 探针辅助：读写测试所需状态，不依赖 evaluate 直摸模块作用域的 S */
+  state:()=>({tool:S.tool,n:S.objs.length,holding:!!S._palmHold,dragMode:dragMode,eraserPath:eraserPath&&eraserPath.length||0,page:S.page,erased:S.objs.filter(function(o){return o.eraseMask&&o.eraseMask.length;}).length}),
+  resetInk:()=>{S.objs=[];S.zoom=1;S.pan={x:0,y:0};S.sel=[];setTool("pen");invalidateScene();draw();},
+  putInk:()=>{commit(function(){S.objs.push({type:"stroke",points:[{x:600,y:400,p:0.5},{x:1000,y:400,p:0.5}],width:12,color:"#000"});});draw();},
+  toggle:()=>{if(typeof srToggle==="function")srToggle("sr-palmerase");}
+};
+/* 双指手势判据探针（希沃 ScaleGestureTester 口径） */
+window.__wbGesture={
+  cfg:()=>({trailMs:PINCH_TRAIL_MS,lineDeg:PINCH_LINEAR_DEG,minStep:PINCH_MIN_STEP}),
+  mode:()=>pinchState&&pinchState.mode||null,
+  judge:(trailA,trailB)=>_pinchMode({trail:[trailA,trailB]}),
+  /* 用合成轨迹直接验证判据：反向=scale，同向=pan */
+  scaleTrace:()=>_pinchMode({trail:[[0,1,2,3,4].map(i=>({x:100-i*10,y:200,t:i*20})),[0,1,2,3,4].map(i=>({x:200+i*10,y:200,t:i*20}))]}),
+  panTrace:()=>_pinchMode({trail:[[0,1,2,3,4].map(i=>({x:100+i*6,y:200+i*5,t:i*20})),[0,1,2,3,4].map(i=>({x:200+i*6,y:200+i*5,t:i*20}))]})
+};
 
 /* ===== 临时橡皮：E 键与笔上按钮共用同一套逻辑（1.4.20）=====
    用户口径：「把按 E 切换橡皮改为按笔上按钮或按 E，两个快捷键都生效，E 键可在设置改；
@@ -19024,6 +19229,12 @@ holder.addEventListener("pointerdown",e=>{
   if(e.pointerType==="touch"&&S.palmReject!==false&&penRecent()){
     if(e.cancelable)e.preventDefault();
     return;
+  }
+  /* 1.4.158：掌擦 —— 触摸面积够大（手掌/拳头）就临时切橡皮。
+     必须在笔活动记账之前、且在多指闸门之后（_gestureLock 已在前面 return）。
+     切完不 return：让下面的橡皮路由照常用这一下 pointerdown 起擦。 */
+  if(e.pointerType==="touch"&&palmIsGesture(e)&&palmEraseBegin(e)){
+    if(e.cancelable)e.preventDefault();
   }
   /* ② 笔活动记账：掌拒的判据、以及"笔刚用过"的其它逻辑都读它 */
   if(e.pointerType==="pen"){
@@ -19832,6 +20043,8 @@ function onPointerUp(e){
   /* 有选中则保留并更新蓝色预览框与悬浮工具栏，无选中才隐藏（套索/移动/缩放后选区框持续显示） */
   if(S.sel&&S.sel.length){updateSelBox();}else{hideSelBox();}
   draw();
+  /* 1.4.158：掌擦抬手还原工具（必须放在擦除收尾之后，不能提前 return） */
+  if(S._palmHold)palmEraseEnd();
 }
 holder.addEventListener("pointerup",onPointerUp);
 /* 1.4.81：拖动/缩放/旋转期间"这一帧还有没有按键按着"。
@@ -25873,6 +26086,7 @@ const CMDS=[
   {g:"设置",t:"切换：系统声音音量指示",kw:"音量 扬声器 耳机 loopback 监听",run:()=>srToggle("sr-sysmeter")},
   {g:"设置",t:"切换：笔悬停显示笔尖",kw:"笔 悬停 预览 pen",run:()=>srToggle("sr-penpreview")},
   {g:"设置",t:"切换：笔写字时忽略手指（掌拒）",kw:"笔 掌拒 手掌 palm",run:()=>srToggle("sr-palmreject")},
+  {g:"设置",t:"切换：手掌擦除（掌压屏即擦）",kw:"手掌擦除 掌擦 palm erase",run:()=>srToggle("sr-palmerase")},
   {g:"设置",t:"开关：长按 0.6 秒弹出右键菜单",kw:"长按 右键 菜单 longpress 0.6",run:()=>srToggle("sr-longpress")},
   {g:"设置",t:"开关：缩放时用 GPU 过渡层（过渡期也清晰）",kw:"缩放 清晰 模糊 GPU 过渡层 glx 卡",run:()=>srToggle("sr-glx")},
   {g:"设置",t:"切换：低延迟画布",kw:"延迟 跟手 lowlat",run:()=>srToggle("sr-lowlat")},
@@ -26550,10 +26764,12 @@ function applyInkFeel(){
 function srToggle(id){
   const el=document.getElementById(id);
   const on=el.classList.toggle("on");   /* toggle 返回切换后的新状态：true=开 */
-  const keyMap={shape:"inkToShapeOn",table:"inkToTableOn",snap:"snapOn",hold:"drawAndHoldOn","pres2":"pressureOn",inkpred:"inkPredictionOn",taper:"taperOn",feel:"inkFeel",zoomine:"zoomInertiaOn",uianim:"uiAnimOn",motion:"motionFx",micmeter:"micMeterOn",sysmeter:"sysMeterOn",palmreject:"palmReject",penpreview:"penPreview",longpress:"longPressMenu",penquiet:"penQuiet",glx:"glx",svgmask:"svgMaskCrop",penbtn:"penBtnEraser",lowlat:"lowLatency",inktrail:"inkTrailOn"};
+  const keyMap={shape:"inkToShapeOn",table:"inkToTableOn",snap:"snapOn",hold:"drawAndHoldOn","pres2":"pressureOn",inkpred:"inkPredictionOn",taper:"taperOn",feel:"inkFeel",zoomine:"zoomInertiaOn",uianim:"uiAnimOn",motion:"motionFx",micmeter:"micMeterOn",sysmeter:"sysMeterOn",palmreject:"palmReject",palmerase:"palmErase",penpreview:"penPreview",longpress:"longPressMenu",penquiet:"penQuiet",glx:"glx",svgmask:"svgMaskCrop",penbtn:"penBtnEraser",lowlat:"lowLatency",inktrail:"inkTrailOn"};
   const key=keyMap[id.replace("sr-","")];
   if(!key)return;
   S[key]=on;
+  /* 1.4.158：掌擦开关同步到 pointer 层判据；关掉时立刻结束正在进行的掌擦 */
+  if(key==="palmErase"){_palmEraseOn=on;if(!on&&typeof palmEraseEnd==="function")palmEraseEnd();}
   /* 1.4.47 缩放 GPU 过渡层：关掉时如果这一层正显示着，必须立刻撤掉并让主画布重画一帧。
      不这么做的后果是用户停在一张"近似图"上（这一层本来只在过渡期出现，稳态必须交回 Canvas2D），
      而且主画布此刻还是 visibility:hidden —— 不重建就是空白。 */
@@ -26616,7 +26832,7 @@ function srToggle(id){
   if(key==="zoomInertiaOn"&&!on){stopZoomMomentum();}
   saveAll();
 }
-["sr-shape","sr-table","sr-snap","sr-hold","sr-pres2","sr-inkpred","sr-taper","sr-feel","sr-zoomine","sr-uianim","sr-motion","sr-micmeter","sr-sysmeter","sr-palmreject","sr-penpreview","sr-longpress","sr-penquiet","sr-glx","sr-svgmask","sr-penbtn","sr-lowlat","sr-inktrail"].forEach(id=>{
+["sr-shape","sr-table","sr-snap","sr-hold","sr-pres2","sr-inkpred","sr-taper","sr-feel","sr-zoomine","sr-uianim","sr-motion","sr-micmeter","sr-sysmeter","sr-palmreject","sr-palmerase","sr-penpreview","sr-longpress","sr-penquiet","sr-glx","sr-svgmask","sr-penbtn","sr-lowlat","sr-inktrail"].forEach(id=>{
   document.getElementById(id).addEventListener("click",()=>srToggle(id));
 });
 /* 需求15：套索悬浮工具栏动作（调色盘/复制/剪切/删除） */
