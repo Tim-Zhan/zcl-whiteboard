@@ -71,7 +71,16 @@
     viewTgt: null,       // 对端最新视口 {cx,cy,z}（世界坐标的视口中心）
     zoomMoving: false,   // 正在逐帧追对方的倍率（追平后落一次精确帧）
     zoomInited: false,   // 连上后是否已经把"当前倍率"记为基线
-    zoomDragAt: 0        // 滑块拖动中：这段时间不要回写滑块（否则和手指抢）
+    zoomDragAt: 0,       // 滑块拖动中：这段时间不要回写滑块（否则和手指抢）
+    /* ── 1.4.163：同步帧率协商 ── */
+    peerFps: 0,          // 对方报上来的能力（rAF 实测档位）；0 = 老版本/未报
+    digestN: 0,          // 发出去的清单包数（排查用）
+    lassoSent: 0,        // 套索轨迹上次发送时间
+    laserT: 0,           // 激光/指示笔上次发送的光点时间戳
+    laserAt: 0,
+    stateAt: 0,          // 最近一次收到对方全量的时间（0 = 还没收到）
+    helloAt: 0,          // 最近一次发 hello 的时间
+    helloTries: 0        // 重喊 hello 的次数（丢包兜底，最多 3 次）
   };
 
   var UI = {};
@@ -254,6 +263,9 @@
   function isDead(c) { return !!(c && deadCids.has(c)); }
 
   /* cid → 已经发出去的 eraseMask 长度（增量通道的游标）。 */
+  /* 发端记录"已经发到第几个圆盘"（从这里往后是增量）。
+     ⚠ 它只是【乐观游标】：中继是 QoS0，中间丢一包不会有人补。
+       真正保证一致的是下面「反熵对账」——按清单比对、把短的那边补齐。 */
   var maskSent = new Map();
 
   /* 回归观测量（只读计数，不进存档、不参与逻辑）：
@@ -443,6 +455,8 @@
 
   function liveTick() {
     if (!ST.role || !ST.connected) { liveCid = ""; liveSent = 0; return; }
+    /* 套索框 / 激光笔 / 指示笔：与笔迹同拍（不写字时也要发，激光是"指着讲"） */
+    try { fxSend(); } catch (e) { }
     var d = null;
     try { d = S.drawing; } catch (e) { }
     if (!d || !d.points || d.points.length < 2) { liveCid = ""; liveSent = 0; return; }
@@ -451,7 +465,7 @@
        （通常 1~3 个，包体 ~100 字节），60 包的带宽不到 6KB/s —— 跳格比带宽更伤观感。
        真要限速只改这一处：gap=16 即 60fps 上限，gap=33 即 30fps。 */
     var now = Date.now();
-    var gap = 0;
+    var gap = fpsGap();
     if (now - liveAt < gap) return;
     var cid = cidOf(d), n = d.points.length;
     if (cid !== liveCid) { liveCid = cid; liveSent = 0; }
@@ -571,8 +585,9 @@
     sendQ.push(ops);
     if (sendTimer) return;
     /* 1.4.161：合批窗口 = 一帧（直连 0 ⇒ 下一个宏任务就发；中继 16ms）。
-       旧值 40/150ms 让对象拖动在对方那里是 25fps / 6fps，跟不上 60fps 的笔迹。 */
-    var win = (ST.dc && ST.dc.readyState === "open") || ST.lanOn ? 0 : 16;
+       1.4.163：跟着用户选定的同步帧率走（7fps 时合批 129ms，160fps 时仍是每帧发）；
+       中继另外不低于 16ms（每包都要过公共 broker，太快反而丢）。 */
+    var win = (ST.dc && ST.dc.readyState === "open") || ST.lanOn ? fpsGap() : Math.max(16, fpsGap());
     sendTimer = setTimeout(function () {
       sendTimer = 0;
       var merged = { t: "ops", add: [], del: [], upd: [] }, i, q;
@@ -637,6 +652,251 @@
     }, win);
   }
 
+  /* ══════════════════ 同步帧率：用户可选 × 双端能力协商（1.4.163）══════════════════
+     用户要"7/15/30/60/120/160 可选，并且自动按双方能力封顶"。
+
+     三个量，取最小：
+       ① 我的选择 `fpsPref`（localStorage `wb.collab.fps`，默认 60）
+       ② 我的能力 = 本机实测 rAF 刷新率（不是屏幕参数：低端机标 120Hz 也跑不满，
+          而且 160 只有在 165Hz 屏上才可能）
+       ③ 对方的能力 = 对方在每条消息里带 `fps`（capability），取历史最小值
+     实际帧率只作用在"推送节奏"上（笔迹/视角/橡皮圈/合批窗口），不改渲染帧率。 */
+  var FPS_OPTS = [7, 15, 30, 60, 120, 160];
+  var fpsMeasured = 0, fpsPref = 60;
+  var fpsProbe = [], fpsProbing = false;
+
+  function fpsLoad() {
+    var v = 0;
+    try { v = parseInt(localStorage.getItem("wb.collab.fps") || "0", 10); } catch (e) { }
+    fpsPref = FPS_OPTS.indexOf(v) >= 0 ? v : 60;
+    return fpsPref;
+  }
+  function fpsSave(v) {
+    fpsPref = FPS_OPTS.indexOf(+v) >= 0 ? +v : 60;
+    try { localStorage.setItem("wb.collab.fps", String(fpsPref)); } catch (e) { }
+    return fpsPref;
+  }
+  function fpsCap() { return Math.min(fpsMeasured || 60, 160); }
+  /* 实际帧率：还要受对方能力封顶（对方没报 = 老版本，按不设限处理） */
+  function fpsEff() {
+    var peer = ST.peerFps ? Math.max(7, ST.peerFps) : 160;
+    return Math.max(7, Math.round(Math.min(fpsPref, fpsCap(), peer)));
+  }
+  /* 两帧之间至少隔多少毫秒（留 14ms 让 rAF 的抖动不被误判成"还没到点"） */
+  function fpsGap() { return Math.max(0, Math.round(1000 / fpsEff()) - 14); }
+
+  /* 实测刷新率：连采 60 帧取间隔中位数，再归到相邻标准档（显示器不会给 57/63 这种数） */
+  function fpsProbeStart() {
+    if (fpsMeasured || fpsProbing) return;
+    var raf = window.requestAnimationFrame;
+    if (!raf) { fpsMeasured = 60; return; }
+    fpsProbing = true;
+    var last = 0, n = 0;
+    var step = function (t) {
+      if (last) fpsProbe.push(t - last);
+      last = t;
+      if (++n < 60) { raf(step); return; }
+      fpsProbing = false;
+      var arr = fpsProbe.filter(function (x) { return x > 4 && x < 220; })
+        .sort(function (a, b) { return a - b; });
+      var med = arr.length ? arr[arr.length >> 1] : 16.7;
+      var est = 1000 / Math.max(4, med);
+      var best = 60, bd = 1e9;
+      [30, 60, 90, 120, 144, 160, 165].forEach(function (o) {
+        var d = Math.abs(o - est);
+        if (d < bd) { bd = d; best = o; }
+      });
+      fpsMeasured = Math.min(160, best);
+      try { syncFpsUI(true); } catch (e) { }
+    };
+    raf(step);
+  }
+
+  /* ══════════════════ 反熵对账：丢包自愈（1.4.163）══════════════════
+     用户报的是"协作时擦掉一堆，对面还留着一堆残线"，怀疑丢包 —— 确实是丢包，
+     而且是【无法自愈】的丢包：中继走公共 broker 的 QoS0，WebRTC/局域网的 send 也可能
+     抛异常（包太大）；而擦除是"往遮罩尾部追加 + 切分删除"，中间丢一包，后面的包
+     从更靠后的游标继续发，丢了的那段永远没人补。
+
+     用户还问了一个对的问题："你也没法确定哪边对、哪边错啊"。
+     能确定 —— 这两个量都是单调的：
+       · eraseMask 只增不减、顺序固定（同一笔在两端算出来的圆盘序列逐字节相同）
+         ⇒ 条数多的那份一定包含条数少的那份，**长的就是对的**，补齐即收敛；
+       · 删除用墓碑表达，删了就是永久删（本会话内不再复活）⇒ 墓碑是并集。
+     两个操作都幂等、可交换，合并结果与到达顺序无关，所以不需要"谁赢"的仲裁。
+
+     协议（每 3 秒 + 每次擦完抬笔，双方各发一份）：
+       edg  { v:[cid,遮罩条数, ...], dead:[墓碑…] }   清单（分片，扁平数组省一半字节）
+       emreq{cid, from}                                我要 cid 从 from 开始的遮罩
+       objreq{cids:[…]} / {all:1}                      我整条都没有（丢 add 了）
+     收到清单后：我短 → 要；我长 → 补过去；我没有这条 → 要整条；他的墓碑里有我这条 → 删。
+     全部动作都受冷却时间约束，避免"两个人都觉得对方缺"时无限来回。 */
+  var DG_MS = 3000, DG_CHUNK = 700, DG_DEAD_CHUNK = 600;
+  var dgAt = 0, dgMineAt = 0, dgMine = null;
+  var dgSig = "", dgSigAt = 0;
+  var dgObjReqAt = new Map(), dgEmReqAt = new Map(), dgPushAt = new Map();
+  var dgStat = { sent: 0, recv: 0, maskFixed: 0, objFixed: 0, deadFixed: 0 };
+  /* 分片全量的"已收到哪些 cid"累加器（只在最后一片上做双向并集） */
+  var stAcc = null, stAccAt = 0;
+
+  function dgClear() {
+    dgAt = 0; dgMineAt = 0; dgMine = null;
+    dgSig = ""; dgSigAt = 0;
+    stAcc = null; stAccAt = 0;
+    dgObjReqAt.clear(); dgEmReqAt.clear(); dgPushAt.clear();
+    dgStat = { sent: 0, recv: 0, maskFixed: 0, objFixed: 0, deadFixed: 0 };
+  }
+
+  /* 扁平数组：[cid, 遮罩条数, cid, 遮罩条数, …] —— 比对象数组省一半字节，中继上很要紧 */
+  function dgList() {
+    var v = [], i, o;
+    for (i = 0; i < S.objs.length; i++) {
+      o = S.objs[i];
+      if (!canSync(o)) continue;
+      v.push(cidOf(o), (o.eraseMask && o.eraseMask.length) | 0);
+    }
+    return v;
+  }
+
+  function dgDeadList() {
+    var arr = [];
+    deadCids.forEach(function (_, c) { arr.push(c); });
+    return arr;
+  }
+
+  function sendDigest(force) {
+    if (!ST.role || !ST.connected) return;
+    var now = Date.now();
+    if (!force && now - dgAt < DG_MS) return;
+    var flat = dgList(), dead = dgDeadList();
+    /* 清单指纹：没变就不必每 3 秒把整份清单再发一遍（4000 对象 ≈ 50KB，
+       中继上纯属浪费）。变了（新的擦除/新增/删除）立刻发；没变 8 秒补一次，
+       用来兜住"两边都静止但其中一方丢过包"的情况。 */
+    var h = 2166136261 | 0, i;
+    for (i = 0; i < flat.length; i++) {
+      h = Math.imul(h ^ (typeof flat[i] === "number" ? flat[i] : keyHash(String(flat[i]))), 16777619) | 0;
+    }
+    h = Math.imul(h ^ (flat.length + dead.length * 31), 16777619) | 0;
+    var sig = (h >>> 0).toString(36);
+    if (!force && sig === dgSig && now - dgSigAt < 8000) { dgAt = now; return; }
+    dgSig = sig; dgSigAt = now;
+    dgAt = now;
+    var per = DG_CHUNK * 2;
+    var np = Math.max(1, Math.ceil(flat.length / per));
+    for (var p = 0; p < np; p++) {
+      post({ t: "edg", v: flat.slice(p * per, (p + 1) * per), n: np, p: p, fps: fpsCap() });
+      dgStat.sent++;
+    }
+    for (var d = 0; d < dead.length; d += DG_DEAD_CHUNK) {
+      post({ t: "edg", v: [], dead: dead.slice(d, d + DG_DEAD_CHUNK), fps: fpsCap() });
+    }
+    if (!flat.length && dead.length) post({ t: "edg", v: [], n: 1, p: 0, dead: [], fps: fpsCap() });
+  }
+
+  function dgLocal() {
+    var now = Date.now();
+    if (dgMine && now - dgMineAt < 400) return dgMine;
+    var m = new Map(), i, o;
+    for (i = 0; i < S.objs.length; i++) {
+      o = S.objs[i];
+      if (!canSync(o)) continue;
+      m.set(cidOf(o), o);
+    }
+    dgMine = m; dgMineAt = now;
+    return m;
+  }
+
+  /* 把 cid 从 from 开始的遮罩补过去（分片：一片 400 个圆盘 ≈ 12KB）。
+     ⚠ 必须包成 {t:"ops", masks:[…]} —— 收端的遮罩处理在 applyOps 里面，
+       单独一条 {t:"masks"} 没有任何 case 会接（1.4.163 第一版就栽在这）。 */
+  function sendMaskTail(cid, from) {
+    var o = objByCid(cid);
+    if (!o || !o.eraseMask || !o.eraseMask.length) return 0;
+    var arr = o.eraseMask, i = Math.max(0, from | 0), CH = 400, sent = 0;
+    while (i < arr.length) {
+      var piece = arr.slice(i, Math.min(arr.length, i + CH));
+      post({ t: "ops", add: [], del: [], upd: [], masks: [{ cid: cid, from: i, disks: piece }] });
+      i += piece.length; sent++;
+    }
+    maskSent.set(cid, arr.length);
+    return sent;
+  }
+
+  function applyDigest(m) {
+    if (!m) return;
+    dgStat.recv++;
+    var now = Date.now(), mine = dgLocal(), dirty = false, need = [], i;
+
+    if (m.dead && m.dead.length) {
+      for (i = 0; i < m.dead.length; i++) {
+        var dc = m.dead[i];
+        if (!dc || isDead(dc)) continue;
+        killCid(dc);
+        var doo = mine.get(dc);
+        if (doo) {
+          var ix = S.objs.indexOf(doo);
+          if (ix >= 0) { S.objs.splice(ix, 1); dirty = true; dgStat.deadFixed++; }
+          mine.delete(dc);
+        }
+      }
+    }
+
+    var v = m.v || [];
+    for (i = 0; i + 1 < v.length; i += 2) {
+      var cid = v[i], len = v[i + 1] | 0;
+      if (!cid || isDead(cid)) continue;
+      var o = mine.get(cid);
+      if (!o) {
+        if ((dgObjReqAt.get(cid) || 0) < now - 4000) { dgObjReqAt.set(cid, now); need.push(cid); }
+        continue;
+      }
+      var ml = (o.eraseMask && o.eraseMask.length) | 0;
+      if (ml < len) {
+        if ((dgEmReqAt.get(cid) || 0) < now - 2500) {
+          dgEmReqAt.set(cid, now);
+          post({ t: "emreq", cid: cid, from: ml });
+        }
+      } else if (ml > len) {
+        if ((dgPushAt.get(cid) || 0) < now - 2500) {
+          dgPushAt.set(cid, now);
+          if (sendMaskTail(cid, len)) dgStat.maskFixed++;
+        }
+      }
+    }
+
+    if (need.length) {
+      /* 缺太多说明整块全量丢了（新进房 / 大包被丢）—— 一条消息要全量，别逐条刷屏 */
+      if (need.length > 25) post({ t: "objreq", all: 1 });
+      else post({ t: "objreq", cids: need });
+      dgStat.objFixed += need.length;
+    }
+    if (dirty) { try { invalidateScene(); bumpScene(); scheduleRepaint(); } catch (e) { } }
+  }
+
+  /* 对账的节拍：不跟帧率走（它修的是"丢了的包"，晚 3 秒完全够用，还要省带宽） */
+  var dgTimer = 0;
+  function dgTick() {
+    if (!ST.role || !ST.connected) return;
+    /* guest 连上但一直没收到全量（hello 丢了 / 房主的首包被通道上限吃掉）：
+       2.5 秒重喊一次 hello，最多三次。房主收到 hello 会重推一次分片全量。 */
+    if (ST.role === "guest" && !ST.stateAt) {
+      if (ST.helloAt && Date.now() - ST.helloAt > 2500 && (ST.helloTries || 0) < 3) {
+        ST.helloTries = (ST.helloTries || 0) + 1;
+        ST.helloAt = Date.now();
+        try { post(stamp({ t: "hello", code: ST.code })); } catch (e) { }
+      }
+    }
+    try { sendDigest(false); } catch (e) { }
+  }
+  function startDigest() {
+    if (dgTimer) return;
+    dgTimer = setInterval(dgTick, 1200);
+  }
+  function stopDigest() {
+    if (dgTimer) { clearInterval(dgTimer); dgTimer = 0; }
+    dgClear();
+  }
+
   /* 远端改动合并到一帧里重绘：一秒收 25 包时不做 25 次整场景重绘 */
   var repaintRaf = 0;
   function scheduleRepaint() {
@@ -657,6 +917,30 @@
       o[k] = p[k];
     }
     return o;
+  }
+
+  /* ══════════ 1.0.14：远端擦除/删除要挂"脏区 + 保护窗" ══════════
+     本地擦除时白板走 addEraseDirty()（局部重绘，几毫秒），并且 1.4.55 用
+     `dragMode==="eraser"` 挡掉了粗预览。接收侧这两样都没有：
+       · 没有脏区 ⇒ draw() 落到 `_sig.all!==_cacheSig` ⇒ `_act="full"`；
+       · 没有 dragMode ⇒ 粗预览分流照常生效 ⇒ 1/3 分辨率底图上屏（糊）→ 细化（清晰）。
+     远端擦除每 180ms 一包，于是"糊→清晰"来回抖。这里补上两件事：
+       ① 把受影响对象的包围盒并进 _eraseDirty ⇒ 走 `_act="erase"` 局部重绘；
+       ② 刷一个过期时间戳给 draw() 读，让它在擦除窗口内不出粗预览（见 `_rErase`）。
+     ⚠ 只在真的应用了远端改动时刷，静止时不刷 —— 否则会长期压制粗预览，
+       大板缩放反而变卡。 */
+  var RE_MS = 1500;
+  function markRemoteErase(objs) {
+    if (!objs || !objs.length) return;
+    try { window.__wbRemoteErase = (window.performance ? performance.now() : Date.now()) + RE_MS; } catch (e) { }
+    for (var i = 0; i < objs.length; i++) {
+      var o = objs[i];
+      if (!o) continue;
+      try {
+        var b = objBounds(o);
+        if (b) addEraseDirty(b.x, b.y, b.x + b.w, b.y + b.h);
+      } catch (e) { }
+    }
   }
 
   function applyOps(msg) {
@@ -681,10 +965,13 @@
         if (liveCid && delSet.has(liveCid)) { liveCid = ""; liveSent = 0; }
         /* 这里【不】用 canSync 过滤：远端草稿（liveRemote）、图片都要能被删掉。
            对端删的是 cid，本地按 cid 找到就删 —— 这正是「双方都能擦对方的内容」。 */
+        var _dObjs = [];                       /* 1.0.14：删掉的那片墨要进脏区（否则整帧重建） */
         S.objs = S.objs.filter(function (x) {
           var cx = cidMap.get(x) || cidOf(x);
-          return !delSet.has(cx);
+          if (delSet.has(cx)) { _dObjs.push(x); return false; }
+          return true;
         });
+        if (_dObjs.length) markRemoteErase(_dObjs);
         byCid.forEach(function (v, cc) { if (delSet.has(cc)) byCid.delete(cc); });
       }
       if (msg.upd && msg.upd.length) {
@@ -708,6 +995,7 @@
         }
       }
       if (msg.add && msg.add.length) {
+        var _rAdd = [];
         for (i = 0; i < msg.add.length; i++) {
           var p = msg.add[i];
           if (isDead(p.__cid)) continue;                  // 已擦掉的：不复活（见 deadCids）
@@ -739,24 +1027,40 @@
           cidMap.set(no, p.__cid);
           S.objs.push(no);
           byCid.set(p.__cid, no);
+          _rAdd.push(p.__cid);          /* 1.4.164：远端新增也进撤销栈 */
           if (hh) wantImage(p.__cid, hh);
         }
       }
+      /* 远端新增进栈放在 add 循环之后：循环里可能 continue（墓碑/已存在），
+         只有真正 push 进 S.objs 的才算"新增"。 */
+      if (_rAdd && _rAdd.length) uPushAdd(_rAdd.map(function (c) { return { __cid: c }; }));
       /* 遮罩增量（见 broadcastOps 里的注释）：add/upd 之后再追加，保证对象一定已经在了。
          先按 from 截断再拼尾部 —— 与发端"从第 N 个开始"的游标语义严格对齐。 */
       if (msg.masks && msg.masks.length) {
         maskRecvN += msg.masks.length;
+        var _mObjs = [];
         for (i = 0; i < msg.masks.length; i++) {
           var mk = msg.masks[i], tob = byCid.get(mk.cid);
           if (!tob || isDead(mk.cid)) continue;
           var cur = tob.eraseMask || (tob.eraseMask = []);
+          /* ★ 1.4.163：游标必须严格对齐。旧版只在"本地更长"时截断，
+             本地更短时直接把圆盘往后追加 —— 中间丢一包就会整体错位，
+             画出来是【错位的缺口】（用户看到的"擦不干净/残线"有一半是这个）。
+             对不上就宁可不要：请对方从我的长度重发，靠反熵对账收敛。 */
+          if (cur.length < mk.from) {
+            post({ t: "emreq", cid: mk.cid, from: cur.length });
+            continue;
+          }
           if (cur.length > mk.from) cur.length = mk.from;
           var tail = mk.disks || [];
           for (var ti = 0; ti < tail.length; ti++) cur.push(tail[ti]);
           tob._emKey = null; tob._emBox = null; tob._emBoxKey = null;
           tob._inkPath = null; tob._inkKey = null;
           tob._ssegs = null; tob._ssegsKey = null;
+          _mObjs.push(tob);
         }
+        /* 1.0.14：让本机像"自己在擦"一样走局部重绘（见 markRemoteErase 的注释） */
+        if (_mObjs.length) markRemoteErase(_mObjs);
       }
       scheduleRepaint();
     } catch (e) {
@@ -795,19 +1099,29 @@
 
   /* ── 中继：打洞失败后的兜底 ──
      不重写一套同步协议，只是把 post() 的出口换成信令通道，消息格式完全一样。
-     代价：QoS0 会丢包 ⇒ 房主每 10 秒推一次全量；中继带宽很小（一笔约 200~800 字节）。 */
+     代价：QoS0 会丢包 ⇒ 反熵对账（edg）每 3 秒补一次，房主另每 10 秒推一次全量。
+     【1.4.163 起全量一律分片】：旧版把整块板塞进一条 state 消息，实测两种翻车方式：
+       · WebRTC DataChannel 单条消息上限约 256KB，超过时 `send` 直接抛异常，
+         而 post() 的 catch 会把这条消息【静默丢掉】（后面几条通道都没有 socket 可写）
+         ⇒ 对方永远收不到"开房前就有的内容"（用户报的第 4 条）；
+       · 中继的公共 broker 包长更小，几十 KB 就丢。
+     现在按通道能力切片（直连 48KB / 中继 12KB），带 part + last：
+     接收端在最后一片上才做"双向并集"，中间片只做 add。 */
+  function stateChunkSize() { return imgChunk(); }
+
   function postStateChunked() {
-    var all = fullState(), batch = [], size = 0, i, s;
+    var all = fullState(), batch = [], size = 0, i, s, sent = 0;
+    var CH = stateChunkSize();
     for (i = 0; i < all.length; i++) {
       try { s = JSON.stringify(all[i]).length; } catch (e) { s = 0; }
-      if (size + s > 24000 && batch.length) {       // 单片 ≤24KB：公共 broker 的包上限远高于此
-        post({ t: "state", objs: batch });
+      if (size + s > CH && batch.length) {
+        post(stamp({ t: "state", objs: batch, part: ++sent, code: ST.code }));
         batch = []; size = 0;
       }
       batch.push(all[i]);
       size += s;
     }
-    post(stamp({ t: "state", objs: batch, code: ST.code }));
+    post(stamp({ t: "state", objs: batch, part: ++sent, last: 1, code: ST.code }));
     sendMissingImages(all);
   }
 
@@ -892,12 +1206,14 @@
       }
       paint();
       startLive();
-      /* 房主先推全量；guest 发 hello 让房主知道对面也通了 */
+      /* 房主先推全量（分片，见 postStateChunked）；guest 发 hello 让房主知道对面也通了 */
       if (ST.role === "host") {
-        var all = fullState();
-        post(stamp({ t: "state", objs: all, code: ST.code }));
-        sendMissingImages(all);
-      } else post(stamp({ t: "hello", code: ST.code }));
+        postStateChunked();
+        startDigest();
+      } else {
+        ST.helloAt = Date.now(); ST.helloTries = 0; ST.stateAt = 0;
+        post(stamp({ t: "hello", code: ST.code }));
+      }
     };
     dc.onmessage = function (e) {
       var m = null;
@@ -1035,6 +1351,11 @@
   function onMsg(msg) {
     if (!msg || !msg.t) return;
     ST.recvN++;
+    /* 每包都带对方的能力档位：取见过的最大值（对方可能中途换了窗口/接了外接屏） */
+    if (msg.fps) {
+      var pf = Math.max(7, Math.min(160, msg.fps | 0));
+      if (pf !== ST.peerFps) { ST.peerFps = pf; try { syncFpsUI(true); } catch (e) { } }
+    }
     if (ST.diag) {
       ST.recvLog.push(msg.t + " a" + ((msg.add && msg.add.length) || 0) + " d" + ((msg.del && msg.del.length) || 0) +
         " u" + ((msg.upd && msg.upd.length) || 0));
@@ -1050,9 +1371,9 @@
           rosterPut(msg.from, msg.name, msg.t0);
           ST.peerName = uniqNameOf(msg.from);
           ST.connected = true;
-          var all = fullState();
-          post(stamp({ t: "state", objs: all, code: ST.code }));
-          sendMissingImages(all);
+          /* 1.4.163：分片推全量（大板或图多时一条消息会被通道上限吃掉） */
+          postStateChunked();
+          startDigest();
         } else {
           rosterPut(msg.from, msg.name, msg.t0);
           ST.peerName = uniqNameOf(msg.from);
@@ -1066,15 +1387,28 @@
         break;
       case "state":
         applyOps({ add: msg.objs || [] });
+        ST.stateAt = Date.now();
         ST.connected = true;
         rosterPut(msg.from, msg.name, msg.t0);
         if (msg.from) ST.peerName = uniqNameOf(msg.from);
         /* ★ 双向合并：旧实现只有房主发全量，房主板子空、客人板子有内容时，
            客人这边的内容房主永远看不到（"一方可见、另一方不可见"）。
-           这里把"我这边有、对方没有"的对象补发过去，两边的板子取并集。 */
-        mergeMineTo(msg.objs || []);
+           这里把"我这边有、对方没有"的对象补发过去，两边的板子取并集。
+           ⚠ 1.4.163：全量分片后只在【最后一片】做并集 —— 拿一片去比全量，
+              会把"在别的片里"的对象全当成对方没有，补发一堆重复的。 */
+        stAcc = (stAcc && Date.now() - stAccAt < 8000) ? stAcc : { cids: [], at: 0 };
+        stAccAt = Date.now();
+        for (var si = 0; si < (msg.objs || []).length; si++) {
+          if (msg.objs[si] && msg.objs[si].__cid) stAcc.cids.push(msg.objs[si].__cid);
+        }
+        if (msg.last || !msg.part) {
+          var gotN = stAcc.cids.length;
+          mergeMineTo(stAcc.cids);
+          stAcc = null;
+          log("已同步对方白板（" + gotN + " 个对象）");
+        }
+        startDigest();
         paint();
-        log("已同步对方白板（" + ((msg.objs || []).length) + " 个对象）");
         break;
       case "viewq":
         /* 谁在跟我的视角：只认发给我的（to 为空 = 兼容旧版/单播通道，照收） */
@@ -1125,16 +1459,45 @@
       case "ecur":
         applyEcur(msg);
         break;
+      /* ── 1.4.163：丢包自愈三件套（见反熵对账注释） ── */
+      case "edg":
+        applyDigest(msg);
+        break;
+      case "emreq":
+        sendMaskTail(msg.cid, msg.from | 0);
+        break;
+      case "objreq":
+        (function () {
+          if (msg.all) { postStateChunked(); return; }
+          var add = [], i, o, cids = msg.cids || [];
+          for (i = 0; i < cids.length; i++) {
+            o = objByCid(cids[i]);
+            if (o && canSync(o)) add.push(packObj(o));
+          }
+          if (!add.length) return;
+          post({ t: "ops", add: add, del: [], upd: [] });
+          sendMissingImages(add);
+        })();
+        break;
+      /* ── 1.4.163：套索轨迹 / 激光笔与指示笔（远端特效层） ── */
+      case "lcur":
+        applyLcur(msg);
+        break;
+      case "lpt":
+        applyLpts(msg);
+        break;
       default:
         break;
     }
   }
 
-  /* 对方发来全量后，把它没有的对象补发过去（并集）。只在握手时跑一次。 */
-  function mergeMineTo(theirs) {
+  /* 对方发来全量后，把它没有的对象补发过去（并集）。只在握手/全量收尾时跑一次。
+     入参是【对方的 cid 列表】而不是对象数组 —— 分片之后一片里只有一部分对象，
+     拿单片的对象去比会把别片里的对象全当成"对方没有"。 */
+  function mergeMineTo(theirsCids) {
     if (!ST.role) return;
     var have = new Set(), i, o, out = [];
-    for (i = 0; i < theirs.length; i++) if (theirs[i] && theirs[i].__cid) have.add(theirs[i].__cid);
+    for (i = 0; i < (theirsCids || []).length; i++) if (theirsCids[i]) have.add(theirsCids[i]);
     for (i = 0; i < S.objs.length; i++) {
       o = S.objs[i];
       if (!canSync(o)) continue;
@@ -1394,6 +1757,7 @@
     m.from = ST.me.from;
     m.name = ST.me.name || "对方";
     m.t0 = ST.me.t0 || 0;
+    m.fps = fpsCap();          /* 我的能力：对方据此把实际帧率封顶（1.4.163） */
     return m;
   }
 
@@ -1430,7 +1794,7 @@
     gateHintAt = now;
     try {
       if (typeof toast === "function") {
-        toast("协作中不支持撤销：撤销只在本机回滚，会让两边内容不一致");
+        toast("协作中不支持重做：重做要把删掉的笔画复活，会和对方的对账互相打架（撤销可以用）");
       }
     } catch (e) { }
   }
@@ -1443,7 +1807,7 @@
        `undo` 是主脚本顶层的函数声明 ⇒ 赋值写在全局绑定上，已有的
        `$("#t-undo").onclick=()=>undo()` 这类闭包在调用时会解析到新函数。 */
     undo = function () {
-      if (ST.connected) { hintNoUndo(); return; }
+      if (ST.connected) { return uUndo(); }      /* 1.4.164：协作期撤销走跨端栈 */
       return oUndo.apply(this, arguments);
     };
     redo = function () {
@@ -1461,6 +1825,79 @@
     } catch (e) { }
   }
 
+  /* ══════════════════ 跨端撤销（1.4.164）══════════════════
+     用户要求："撤销不管是谁加的，反正就是撤销最近新加的东西"。
+
+     所以这里【不做】"谁的操作"的区分：本机 commit 出来的 add、对端 ops 带过来的 add，
+     都进同一个栈。撤销 = 把最近一批新增的 cid 从板上删掉，并把这条删除广播出去 ——
+     对端跑的是普通 del 分支，不需要新增任何协议。
+
+     ⚠ 只覆盖"新增"。擦除（eraseMask）与被删除的对象都不入栈：它们是对账用的单调量
+       （只增不减，见上面的反熵对账），回退它们会和清单比对互相打架，
+       表现就是"刚撤销的擦除 3 秒后又自己回来了"。这是有意取舍，不是没做完。
+     ⚠ 不设重做：重做要把 cid 从墓碑里复活，而墓碑同样是单调量。 */
+  var U_MAX = 80, U = { stack: [] };
+
+  /* 把本机撤销历史重整成"当前这一版"：协作结束后 S.history 里躺着的还是协作前的快照，
+     里面根本没有对方画的东西 —— 那时候按撤销，会把对方的内容整片抹掉。
+     断开时裁成单条基线，撤销就只能撤协作之后的新动作（语义正确、也不会误伤）。 */
+  function histRebase() {
+    try {
+      if (typeof S === "undefined" || !S || typeof pushHist !== "function") return;
+      S.history = [];
+      S.histIdx = -1;
+      try { if (typeof _pendingHistSeed !== "undefined") _pendingHistSeed = null; } catch (e2) { }
+      pushHist();
+    } catch (e) { }
+  }
+
+  function cidInBoard(c) {
+    for (var i = 0; i < S.objs.length; i++) {
+      if ((cidMap.get(S.objs[i]) || cidOf(S.objs[i])) === c) return true;
+    }
+    return false;
+  }
+
+  function uPushAdd(list) {
+    var cids = [], i, c;
+    for (i = 0; i < (list || []).length; i++) {
+      c = list[i] && (list[i].__cid || cidOf(list[i]));
+      if (c) cids.push(c);
+    }
+    if (!cids.length) return;
+    U.stack.push({ cids: cids, at: Date.now() });
+    if (U.stack.length > U_MAX) U.stack.shift();
+  }
+
+  /* 栈里可能留着"早就被擦掉/删掉"的 cid（对端擦除不入栈，但对象会消失）。
+     撤销时要跳过这些空批次，别让用户按了没反应。 */
+  function uUndo() {
+    var e = null;
+    while (U.stack.length && !e) {
+      var t = U.stack.pop();
+      var alive = (t.cids || []).filter(cidInBoard);
+      if (alive.length) e = { cids: alive };
+    }
+    if (!e) {
+      try { if (typeof toast === "function") toast("没有可撤销的操作"); } catch (e0) { }
+      return false;
+    }
+    var delSet = new Set(e.cids), gone = [];
+    S.objs = S.objs.filter(function (x) {
+      var cx = cidMap.get(x) || cidOf(x);
+      if (delSet.has(cx)) { gone.push(x); return false; }
+      return true;
+    });
+    e.cids.forEach(killCid);            /* 进墓碑：抬笔那一下别把它复活 */
+    try { markRemoteErase(gone); } catch (e2) { }   /* 走脏区局部重绘，不整帧重建 */
+    S.sel = [];
+    try { hideSelBox(); } catch (e3) { }
+    try { bumpScene(); draw(); scheduleSave(); } catch (e4) { }
+    post({ t: "ops", add: [], del: e.cids, upd: [] });
+    try { if (typeof toast === "function") toast("已撤销最近新增的 " + e.cids.length + " 个对象"); } catch (e5) { }
+    return true;
+  }
+
   /* ────────────────────────── hook commit ────────────────────────── */
   function hook() {
     if (ST.ready) return true;
@@ -1472,7 +1909,11 @@
       var r = orig(fn);
       try {
         var ops = diffFrom(before);
-        if (ops) broadcastOps(ops);
+        if (ops) {
+          /* 本地新增也进撤销栈 —— "撤销不管是谁加的"靠的就是这一步 */
+          if (ops.add && ops.add.length) uPushAdd(ops.add);
+          broadcastOps(ops);
+        }
       } catch (e) { log("广播失败：" + e.message); }
       return r;
     };
@@ -1496,7 +1937,7 @@
   function ecSend(force) {
     if (!ST.role || !ST.connected) return;
     var now = Date.now();
-    if (!force && now - ecAt < 16) return;   /* 1.4.161：30Hz → 60Hz（与笔迹同拍） */
+    if (!force && now - ecAt < fpsGap()) return;   /* 1.4.163：跟着用户选定的同步帧率走 */
     ecAt = now;
     try {
       var r = holder.getBoundingClientRect();
@@ -1557,6 +1998,258 @@
     } catch (e) { }
   }
 
+  /* ══════════════════ 远端特效层：套索框 / 激光笔 / 指示笔（1.4.163）══════════════════
+     用户问"橡皮有圈，套索是不是也该有；激光笔、指示笔有没有同步"。
+     答案：套索和激光此前【完全没有】同步 —— 两者的绘制都在本机（套索在 draw() 里直读
+     S.selStart，激光画在 #laser-canvas 上按时间淡出），对端一个像素都收不到。
+
+     为什么不去改 Whiteboard.html：套索是 draw() 内部的一个分支，激光有自己的 rAF 循环；
+     在 2MB 单文件里插代码的增量写入风险（规则 200）大于收益。这里改成【自己铺一层
+     DOM 画布】：位置/尺寸跟窗口一致，坐标用与橡皮圈完全相同的换算（世界坐标 → 屏幕），
+     所以两端 zoom/pan 不同也不会错位。主脚本一行不改。
+
+     视觉上与本地稍作区分：远端套索用紫色虚线（本地是蓝色），一眼能看出"这是对方的框"。 */
+  var lassoTgt = { on: false, pts: [], box: null, at: 0 };
+  var laserPts = [], laserRaf = 0, laserSpriteCv = null;
+
+  function fxCv(id, z) {
+    var cv = document.getElementById(id);
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.id = id;
+      cv.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;z-index:" + z + ";";
+      document.body.appendChild(cv);
+    }
+    return cv;
+  }
+  function fxCtx(cv) {
+    var d = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.round((window.innerWidth || 1) * d));
+    var h = Math.max(1, Math.round((window.innerHeight || 1) * d));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    cv.style.width = (window.innerWidth || 1) + "px";
+    cv.style.height = (window.innerHeight || 1) + "px";
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    return ctx;
+  }
+  function fxClear(cv, ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var d = window.devicePixelRatio || 1;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  /* 世界坐标 → 窗口坐标（与 applyEcur 同一口径：画布的 rect + pan + zoom） */
+  function fxPt(x, y) {
+    var r = holder.getBoundingClientRect();
+    var z = S.zoom || 1;
+    return { x: r.left + S.pan.x + x * z, y: r.top + S.pan.y + y * z };
+  }
+
+  function fxLassoDraw() {
+    var cv = fxCv("wb-peer-lasso", 78);
+    var ctx = fxCtx(cv);
+    fxClear(cv, ctx);
+    var t = lassoTgt;
+    if (!t.on) return;
+    var i, p;
+    ctx.save();
+    ctx.strokeStyle = "rgba(138,92,246,.95)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 5]);
+    if (t.pts && t.pts.length > 1) {
+      ctx.beginPath();
+      for (i = 0; i < t.pts.length; i++) {
+        p = fxPt(t.pts[i][0], t.pts[i][1]);
+        if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(138,92,246,.07)";
+      ctx.fill();
+      ctx.stroke();
+    } else if (t.box) {
+      var a = fxPt(t.box[0], t.box[1]), b = fxPt(t.box[2], t.box[3]);
+      ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y),
+        Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function applyLcur(m) {
+    if (!m) return;
+    if (!m.on) {
+      lassoTgt.on = false; lassoTgt.pts = []; lassoTgt.box = null;
+      fxLassoDraw();
+      return;
+    }
+    lassoTgt.on = true;
+    lassoTgt.at = Date.now();
+    lassoTgt.pts = m.pts || [];
+    lassoTgt.box = m.box || null;
+    fxLassoDraw();
+  }
+
+  /* 远端激光/指示笔：与本地 laserDrawOnce 同一套观感（三遍锥形光带 + 光晕笔尖） */
+  function fxSprite() {
+    if (laserSpriteCv) return laserSpriteCv;
+    var c = document.createElement("canvas");
+    c.width = c.height = 128;
+    var g = c.getContext("2d");
+    var rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, "rgba(255,255,255,0.98)");
+    rg.addColorStop(0.16, "rgba(255,170,120,0.92)");
+    rg.addColorStop(0.36, "rgba(255,70,30,0.55)");
+    rg.addColorStop(0.66, "rgba(255,40,10,0.20)");
+    rg.addColorStop(1, "rgba(255,30,0,0)");
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    laserSpriteCv = c;
+    return c;
+  }
+
+  function fxLaserDraw() {
+    var cv = fxCv("wb-peer-laser", 79);
+    var ctx = fxCtx(cv);
+    fxClear(cv, ctx);
+    var now = Date.now(), i;
+    while (laserPts.length && now - laserPts[0].t > 2000) laserPts.shift();
+    if (!laserPts.length) return false;
+    var fade = laserPts[0].pointer ? 1500 : 900;
+    var live = [];
+    for (i = 0; i < laserPts.length; i++) if (now - laserPts[i].t < fade) live.push(laserPts[i]);
+    if (live.length < 1) return false;
+    var step = Math.max(1, Math.ceil(live.length / 40));
+    var nodes = [], p;
+    for (i = 0; i < live.length; i += step) nodes.push(live[i]);
+    if (nodes[nodes.length - 1] !== live[live.length - 1]) nodes.push(live[live.length - 1]);
+    var P = [];
+    for (i = 0; i < nodes.length; i++) {
+      var q = fxPt(nodes[i].x, nodes[i].y);
+      P.push({ x: q.x, y: q.y, a: Math.max(0, 1 - (now - nodes[i].t) / fade) });
+    }
+    var pointer = !!live[live.length - 1].pointer;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    var passes = [{ w: 20, a: 0.14, c: "#ff7a45" }, { w: 11, a: 0.30, c: "#ff4a1a" }, { w: 5.4, a: 0.85, c: "#ff2d00" }];
+    ctx.globalCompositeOperation = "lighter";
+    for (var k = 0; k < passes.length; k++) {
+      var ps = passes[k];
+      ctx.strokeStyle = ps.c;
+      for (i = 1; i < P.length; i++) {
+        var A = P[i - 1], B = P[i];
+        var w = ps.w * (1 - (1 - B.a) * 0.78) * (pointer ? 1.15 : 1);
+        if (w < 0.5) continue;
+        ctx.globalAlpha = ps.a * Math.max(0, B.a);
+        ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+      }
+    }
+    var head = P[P.length - 1], hs = pointer ? 46 : 34;
+    ctx.globalAlpha = 0.95;
+    ctx.drawImage(fxSprite(), head.x - hs, head.y - hs, hs * 2, hs * 2);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = "#fff4ef";
+    ctx.beginPath(); ctx.arc(head.x, head.y, pointer ? 5.4 : 4.6, 0, Math.PI * 2); ctx.fill();
+    if (pointer) {
+      var pulse = 0.72 + 0.28 * Math.sin(now / 260);
+      ctx.globalAlpha = 0.86 * pulse;
+      ctx.strokeStyle = "#ff3b0d"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(head.x, head.y, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.20 * pulse;
+      ctx.fillStyle = "#ff3b0d";
+      ctx.beginPath(); ctx.arc(head.x, head.y, 17, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    return true;
+  }
+
+  function fxLaserKick() {
+    if (laserRaf) return;
+    var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    var step = function () {
+      laserRaf = 0;
+      var alive = false;
+      try { alive = fxLaserDraw(); } catch (e) { alive = false; }
+      if (alive) laserRaf = raf(step);
+    };
+    laserRaf = raf(step);
+  }
+
+  function applyLpts(m) {
+    if (!m || !m.pts || !m.pts.length) return;
+    var now = Date.now(), i, q;
+    for (i = 0; i < m.pts.length; i++) {
+      q = m.pts[i];
+      if (!q || q.length < 2) continue;
+      laserPts.push({ x: +q[0], y: +q[1], t: now, pointer: !!m.p });
+    }
+    if (laserPts.length > 800) laserPts.splice(0, laserPts.length - 800);
+    fxLaserKick();
+  }
+
+  function fxHideAll() {
+    lassoTgt.on = false; lassoTgt.pts = []; lassoTgt.box = null;
+    laserPts.length = 0;
+    try {
+      var a = document.getElementById("wb-peer-lasso"), b = document.getElementById("wb-peer-laser");
+      if (a) a.getContext("2d").clearRect(0, 0, a.width, a.height);
+      if (b) b.getContext("2d").clearRect(0, 0, b.width, b.height);
+    } catch (e) { }
+  }
+
+  /* 本地 → 远端：每帧看一眼（liveTick 里调，与笔迹同拍）。
+     套索：只在真正拖框时发，抽稀到每 12 世界像素一个节点；
+     激光/指示笔：只发 S.laser.pts 里"时间戳比上次更新"的那些点（含 5px 补点）。 */
+  function fxSend() {
+    if (!ST.role || !ST.connected) return;
+    var now = Date.now(), gap = fpsGap();
+    var dm = "";
+    try { dm = String(dragMode || ""); } catch (e) { }
+
+    if (dm === "lasso" && S.selStart) {
+      if (now - ST.lassoSent >= gap) {
+        ST.lassoSent = now;
+        var st = S.selStart, arr = st.path || [], pts = [], last = null, i, q;
+        for (i = 0; i < arr.length; i++) {
+          q = arr[i];
+          if (!q) continue;
+          if (!last || Math.abs(q.x - last[0]) + Math.abs(q.y - last[1]) >= 12) {
+            pts.push([Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]);
+            last = [q.x, q.y];
+          }
+        }
+        var box = null;
+        if (!st.path) {
+          var c = st.cur || st.p0;
+          box = [st.p0.x, st.p0.y, c.x, c.y];
+        }
+        post({ t: "lcur", on: 1, pts: pts, box: box, fps: fpsCap() });
+      }
+    } else if (ST.lassoSent) {
+      ST.lassoSent = 0;
+      post({ t: "lcur", on: 0 });
+    }
+
+    var lp = null;
+    try { lp = (S.laser && S.laser.pts) || null; } catch (e) { }
+    if (lp && lp.length) {
+      var tail = lp[lp.length - 1];
+      if (tail && tail.t > ST.laserT) {
+        if (now - (ST.laserAt || 0) >= gap) {
+          ST.laserAt = now;
+          var out = [], i2;
+          for (i2 = lp.length - 1; i2 >= 0 && out.length < 60; i2--) {
+            if (!lp[i2] || !(lp[i2].t > ST.laserT)) break;
+            out.push([Math.round(lp[i2].x * 10) / 10, Math.round(lp[i2].y * 10) / 10]);
+          }
+          out.reverse();
+          ST.laserT = tail.t;
+          if (out.length) post({ t: "lpt", pts: out, p: (S.tool === "pointer") ? 1 : 0, fps: fpsCap() });
+        }
+      }
+    }
+  }
+
   /* ══════════════════ 橡皮擦同步（1.4.152）═══════════════════
      ★ 这是"擦除不同步"的第二个根因，比字段白名单更致命：
        白板的擦除【根本不走 commit】—— pointerup 里直接改 S.objs / o.eraseMask，
@@ -1614,6 +2307,9 @@
     if (Date.now() - emAt > 700) {
       emFlush(); emIdx = null;
       try { ecEnd(); } catch (e) { }          /* 停手：把对方的圈收掉 */
+      /* ★ 1.4.163：抬笔立刻对一次账。擦除过程中的增量包可能被丢（中继 QoS0），
+         这里用"清单比对"把丢掉的圆盘一次性补齐 —— 用户不用再等 3 秒的周期。 */
+      try { sendDigest(true); } catch (e) { }
       if (ST.diag) { emLog.push("end"); if (emLog.length > 12) emLog.shift(); }
       return;
     }
@@ -1630,8 +2326,9 @@
           emBegin();
           var ret = origEraseLive.call(this, path, r, noCut, only, cutOnly);
           emAt = Date.now();
-          /* 1.4.161：70ms（≈14fps）→ 16ms。缺口在对方那里是"每帧长出来"而不是跳变。 */
-          if (emIdx && emAt - emLast >= 16) { emLast = emAt; emFlush(); }
+          /* 1.4.161：70ms（≈14fps）→ 16ms。缺口在对方那里是"每帧长出来"而不是跳变。
+             1.4.163：改为跟着用户选定的同步帧率（默认 60fps ⇒ 仍然是每帧）。 */
+          if (emIdx && emAt - emLast >= fpsGap()) { emLast = emAt; emFlush(); }
           /* 对方也要看到这个圈（含随速度变化的半径） */
           try { ecSend(); } catch (e) { }
           return ret;
@@ -1738,10 +2435,17 @@
     "#collab-pop .cp-chk{display:flex;align-items:center;gap:7px;font-size:12.5px;" +
     "color:var(--g-t1,rgba(150,180,215,.9));margin:0 0 6px;cursor:pointer}" +
     "#collab-pop .cp-chk input{accent-color:var(--champagne,#e4b863);width:15px;height:15px;margin:0}" +
-    /* ── 协作期禁用撤销/重做（1.4.154）──
-       只改视觉，【不】加 pointer-events:none：按钮仍然可点，点下去会 toast 解释原因。
-       "按钮死了但不知道为什么"比"明说不可用"难懂得多。 */
-    "body[data-wb-collab=on] #t-undo,body[data-wb-collab=on] #tp-undo," +
+    /* ── 同步帧率选择（1.4.163）── */
+    "#collab-pop .cp-fps-row{gap:7px;margin:10px 0 0}" +
+    "#collab-pop select.cp-sel{flex:none;width:96px;letter-spacing:0;text-align:center;" +
+    "padding:6px 4px;font:12.5px/1.2 inherit;appearance:none;-webkit-appearance:none;" +
+    "border-radius:9px;cursor:pointer}" +
+    "#collab-pop .cp-fps-txt{flex:1;min-width:0;text-align:right;font:11.5px/1.4 ui-monospace,Consolas,monospace;" +
+    "color:var(--g-t2,rgba(140,170,205,.75))}" +
+    /* ── 1.4.164：撤销在协作期【可用】（走跨端栈），所以不再整块置灰。
+       只有重做还是死路：重做要把 cid 从墓碑里复活，而墓碑是对账的单调量，
+       复活了 3 秒后会被清单比对重新杀掉 —— 与其给个"点两次会反悔"的按钮，
+       不如明说不可用。 */
     "body[data-wb-collab=on] #t-redo,body[data-wb-collab=on] #tp-redo{opacity:.35;cursor:not-allowed}";
 
   function injectCSS() {
@@ -1784,6 +2488,10 @@
       '<h4>协作</h4>' +
       '<p class="cp-sub">同一 Wi-Fi 直连；不同网络自动走公网</p>' +
       '<div class="cp-state" id="collab-state"><span class="cp-dot"></span><span id="collab-state-txt">未连接</span></div>' +
+      '  <div class="cp-row cp-fps-row"><span class="cp-lbl">同步帧率</span>' +
+      '    <select class="cp-in cp-sel" id="collab-fps"></select>' +
+      '    <span class="cp-fps-txt" id="collab-fps-txt"></span>' +
+      '  </div>' +
       '<div id="collab-idle">' +
       '  <div class="cp-row"><input class="cp-in cp-name" id="collab-name" maxlength="12" ' +
       'autocomplete="nickname" placeholder="你的用户名（必填，会记住）"></div>' +
@@ -1814,6 +2522,57 @@
       '<ul id="collab-log"></ul>';
     document.body.appendChild(pop);
 
+    /* ── 画廊页入口（1.4.163）──
+       用户报"没法在画廊页加入他人房间"：协作按钮只挂在画布顶栏 `.c-top`，
+       画廊页用的是另一条顶栏 `.l-top`，那一页从里到外没有任何入口。
+       这里在画廊顶栏再挂一个同样的按钮，点开的是【同一个面板】。
+       从画廊进房时先建一块新板（见 ensureCanvasForCollab）：否则对方的内容会并进
+       "上一块板的内存副本"，既看不见也没法保存。 */
+    var gbar = document.querySelector("#page-list .gal-tools");
+    if (gbar && !document.getElementById("collab-btn-gal")) {
+      var gb = btn.cloneNode(true);
+      gb.id = "collab-btn-gal";
+      gb.className = "icon-btn";
+      gb.title = "协作：开房间 / 加入对方的房间";
+      gb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        pop.classList.toggle("show");
+        if (pop.classList.contains("show")) paint();
+      });
+      var gAnchor = document.getElementById("btn-gal-settings");
+      if (gAnchor && gAnchor.parentNode) gAnchor.parentNode.insertBefore(gb, gAnchor);
+      else gbar.appendChild(gb);
+      UI.galBtn = gb;
+    }
+
+    /* ── 画廊「⋯」里的「恢复协作前的画板」（1.0.14）──
+       备份本身在 collabBackupBefore() 里写（开房/加入时自动留）。
+       这里只挂一条菜单项：有备份才显示，点开是 openRestoreMenu() 的小浮层。
+       ⚠ 主脚本的菜单分发是按 data-a 走 switch 的，新 data-a 不会被它处理，
+         所以这里自己挂 click（capture 阶段拦下，免得主脚本顺手把菜单关掉两次）。 */
+    try {
+      var mm = document.getElementById("more-menu");
+      if (mm && !mm.querySelector('.mi[data-a="collab-restore"]')) {
+        var rmi = document.createElement("div");
+        rmi.className = "mi";
+        rmi.setAttribute("data-a", "collab-restore");
+        rmi.textContent = "恢复协作前的画板";
+        rmi.style.display = "none";
+        var cAnchor = mm.querySelector('.mi[data-a="gal-cloud"]');
+        if (cAnchor && cAnchor.parentNode === mm) mm.insertBefore(rmi, cAnchor);
+        else mm.appendChild(rmi);
+        mm.addEventListener("click", function (ev) {
+          var t = ev.target;
+          while (t && t !== mm && !(t.getAttribute && t.getAttribute("data-a") === "collab-restore")) t = t.parentNode;
+          if (!t || t === mm) return;
+          ev.preventDefault(); ev.stopPropagation();
+          mm.classList.remove("show");
+          openRestoreMenu();
+        }, true);
+        UI.restoreItem = rmi;
+      }
+    } catch (e) { }
+
     UI.btn = btn; UI.pop = pop;
     UI.state = pop.querySelector("#collab-state");
     UI.stateTxt = pop.querySelector("#collab-state-txt");
@@ -1832,6 +2591,25 @@
     UI.zoomAuto = pop.querySelector("#collab-zoom-auto");
     UI.followZoom = pop.querySelector("#collab-follow-zoom");
     UI.followTip = pop.querySelector("#collab-follow-tip");
+    UI.fpsSel = pop.querySelector("#collab-fps");
+    UI.fpsTxt = pop.querySelector("#collab-fps-txt");
+
+    /* 同步帧率下拉：7/15/30/60/120/160（用户要求）。
+       右边那行小字是【实际生效值】= min(我的选择, 我的能力, 对方的能力)，
+       把"为什么不是 160"直接写出来，省得用户以为是没生效。 */
+    (function () {
+      var h = "", i;
+      for (i = 0; i < FPS_OPTS.length; i++) h += '<option value="' + FPS_OPTS[i] + '">' + FPS_OPTS[i] + ' fps</option>';
+      UI.fpsSel.innerHTML = h;
+      fpsLoad();
+      UI.fpsSel.value = String(fpsPref);
+      UI.fpsSel.addEventListener("change", function () {
+        fpsSave(this.value);
+        syncFpsUI(true);
+        log("同步帧率改为 " + fpsPref + " fps（实际 " + fpsEff() + "）");
+      });
+      syncFpsUI(true);
+    })();
 
     loadName();                       /* 上次用过的名字自动填回（用户要求） */
     UI.nameIn.addEventListener("change", function () {
@@ -1850,6 +2628,7 @@
     document.addEventListener("pointerdown", function (e) {
       if (!pop.classList.contains("show")) return;
       if (pop.contains(e.target) || btn.contains(e.target)) return;
+      if (UI.galBtn && UI.galBtn.contains(e.target)) return;
       pop.classList.remove("show");
     });
 
@@ -1957,8 +2736,22 @@
     if (UI.followZoom.checked !== want) UI.followZoom.checked = want;
   }
 
+  /* 帧率那一行：把"实际生效值"和"被谁封顶"写清楚 */
+  function syncFpsUI(force) {
+    if (!UI.fpsTxt) return;
+    var eff = fpsEff();
+    var txt = "实际 " + eff + " fps";
+    if (ST.peerFps && ST.peerFps < Math.min(fpsPref, fpsCap())) txt += "（对方上限 " + ST.peerFps + "）";
+    else if (fpsMeasured && fpsMeasured < fpsPref) txt += "（本机上限 " + fpsMeasured + "）";
+    if (force || UI.fpsTxt.textContent !== txt) UI.fpsTxt.textContent = txt;
+    if (UI.fpsSel && document.activeElement !== UI.fpsSel && UI.fpsSel.value !== String(fpsPref)) {
+      UI.fpsSel.value = String(fpsPref);
+    }
+  }
+
   function paint() {
     applyUndoGate();          /* 连接态变了就跟着开关撤销按钮（断开自动恢复） */
+    try { syncFpsUI(false); } catch (e) { }
     if (!UI.state) return;
     var st = "未连接", cls = "", via = "";
     if (ST.dc && ST.dc.readyState === "open") via = " · 跨网直连";
@@ -1994,10 +2787,243 @@
   }
 
   /* ────────────────────────── 动作 ────────────────────────── */
+  /* 从画廊页进房：先建一块新板再握手。
+     为什么必须：画廊页显示的是一组卡片，`S.objs` 里留着"上一块打开过的板"的内存副本，
+     没有 boardId 绑定关系。直接在这里合并远端内容会得到一个看不见、也保存不了的数组
+     （用户报第 3 条的连带现象）。newBoard() 会把画布切出来、boardId 置空，
+     对方的全量进来之后就是这块新板的内容，保存时正常落地。 */
+  function ensureCanvasForCollab() {
+    try {
+      if (typeof S !== "undefined" && S && S.page !== "canvas" && typeof newBoard === "function") {
+        newBoard();
+        log("已在画廊页新建一块白板用于协作");
+      }
+    } catch (e) { }
+  }
+
+  /* ══════════ 1.0.14：协作前的自动备份 + 画廊「⋯」里的恢复 ══════════
+     用户要求：开房/加入时如果板子里已经有东西，先留一份"协作前"的快照；
+     协作结束后在画廊页三点菜单里可以把这块板恢复到协作前的样子。
+
+     为什么不复用撤销栈：撤销是"最近一步"粒度，而协作会把每一步都压进同一个栈
+     （对方每画一笔、每擦一下都算），等协作结束早就翻不回去了。
+     为什么不走云备份：那要联网、要配额、要等；这里只是本地一份 JSON。
+
+     存哪：IndexedDB 的 meta 表（keyPath "key"），键 `cBK:<boardId>`。
+     为什么不塞 localStorage：单块板可以有 4000 点的大笔 + 图片，几 MB 是常态，
+     而 localStorage 只有 5MB 且是同步写（红线：主线程不能有几十 MB 的同步序列化）。
+     每块板只留最近一份（再开一次房就覆盖），总数另外限 20 条 —— 快照是"后悔药"，
+     不是版本历史，堆多了只会把 IDB 撑大。 */
+  var BK_PRE = "cBK:";
+
+  function bkDelete(key) {
+    try {
+      idbOpen().then(function (db) {
+        try {
+          var tx = db.transaction("meta", "readwrite");
+          tx.objectStore("meta").delete(key);
+        } catch (e) { }
+      }).catch(function () { });
+    } catch (e) { }
+  }
+
+  function bkTrim() {
+    try {
+      if (typeof idbAllRecs !== "function") return;
+      idbAllRecs("meta").then(function (all) {
+        var mine = (all || []).filter(function (r) {
+          return r && typeof r.key === "string" && r.key.indexOf(BK_PRE) === 0;
+        });
+        mine.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        var seen = {}, drop = [];
+        mine.forEach(function (r, i) {
+          if (i >= 20 || seen[String(r.bid)]) drop.push(r.key);
+          else seen[String(r.bid)] = 1;
+        });
+        drop.forEach(bkDelete);
+      }).catch(function () { });
+    } catch (e) { }
+  }
+
+  function collabBackupBefore(tag) {
+    try {
+      if (typeof S === "undefined" || !S || S.page !== "canvas") return null;
+      if (!S.objs || !S.objs.length) return null;          /* 空板不值得留 */
+      if (typeof idbPutRec !== "function" || typeof serBoardReplacer === "undefined") return null;
+      var bid = String(S.boardId || "");
+      var json = JSON.stringify({ name: S.boardName || "", objs: S.objs, cats: S.cats || [] }, serBoardReplacer);
+      var rec = {
+        key: BK_PRE + (bid || ("tmp-" + Date.now())), bid: bid,
+        name: S.boardName || "未命名", at: Date.now(), n: S.objs.length,
+        tag: tag || "", json: json
+      };
+      bkLastRec = rec;
+      idbPutRec("meta", rec).then(function () { bkTrim(); bkRefreshItem(); }).catch(function () { });
+      log("已在本机留存「协作前」快照（" + rec.n + " 个对象）；协作结束后可在画廊「⋯」里恢复");
+      return rec;
+    } catch (e) { return null; }
+  }
+  var bkLastRec = null;
+
+  /* 有备份才让「恢复协作前的画板」这条菜单项出现。
+     没有备份却摆一条点了没反应的项，比不显示更糟。 */
+  function bkRefreshItem() {
+    var mi = UI && UI.restoreItem;
+    if (!mi) return;
+    try {
+      if (typeof idbAllRecs !== "function") { mi.style.display = "none"; return; }
+      idbAllRecs("meta").then(function (all) {
+        var n = (all || []).filter(function (r) {
+          return r && typeof r.key === "string" && r.key.indexOf(BK_PRE) === 0;
+        }).length;
+        mi.style.display = n ? "" : "none";
+      }).catch(function () { mi.style.display = "none"; });
+    } catch (e) { mi.style.display = "none"; }
+  }
+
+  /* 恢复：把备份写回那块板。找不到那块板（被删了）就新建一块，不静默丢数据。 */
+  function bkRestore(rec, cb) {
+    try {
+      var data = JSON.parse(rec.json || "{}");
+      var list = (typeof S !== "undefined" && S.boards) || [];
+      var b = null, i;
+      for (i = 0; i < list.length; i++) if (rec.bid && String(list[i].id) === String(rec.bid)) { b = list[i]; break; }
+      /* ★ 目标判定还有个坑：开房前那块板如果【还没建档】（刚 newBoard 就开房，
+         S.boardId 是 null），备份的 bid 会是 "tmp-…"，任何卡片都对不上。
+         旧逻辑于是新建一块空板写进 S.boards，而编辑器里那块板一个字节都没变 ——
+         用户点了"恢复"，屏幕上什么都没发生（探针实测 n 一直是 5）。
+         所以：备份对应的就是"当前打开这块"时，直接就地恢复编辑器里的内容。 */
+      var toCur = false;
+      if (!b) {
+        var curKey = String(S.boardId || "");
+        if (rec.bid && curKey === String(rec.bid)) toCur = true;
+        else if (!rec.bid) {
+          /* 备份时这块板还没建档（S.boardId 为 null，bid 存成 ""）。
+             而"保存过一次"之后 boardId 就有了 —— 于是备份的 bid 永远对不上当前板，
+             旧逻辑会新建一张卡片写进去，屏幕上一点变化都没有（探针实测 n 一直是 5）。
+             没有 bid 时按"当前打开这块 + 名字一致"认定是同一块：
+             协作期间不会改名，名字变了说明是另一块，那就老老实实新建。 */
+          if (!curKey || String(S.boardName || "") === String(rec.name || "")) toCur = true;
+        }
+        if (!toCur && !b) {
+          var nid = (typeof uid === "function") ? uid() : ("bk" + Date.now());
+          b = { id: nid, objs: [], name: data.name || rec.name || "协作前", updated: 0, thumb: null };
+          list.push(b);
+          S.boards = list;
+        }
+      } else if (String(S.boardId || "") === String(b.id)) toCur = true;
+      /* 恢复时如果还在房间里，必须把"撤掉了哪些 / 加回了哪些"广播出去 ——
+         否则本机回到协作前，对端还留着协作期间画的东西，两端就此分叉
+         （这正是用户最早报的那类"两边不一样"）。 */
+      var _oldCids = [];
+      try { for (var oi = 0; oi < S.objs.length; oi++) _oldCids.push(cidOf(S.objs[oi])); } catch (e0) { }
+      if (toCur) S.objs = data.objs || [];
+      if (b) {
+        b.objs = data.objs || [];
+        if (data.name) b.name = data.name;
+        b.updated = Date.now();
+        b.thumb = null;                      /* 缩略图重建 */
+      }
+      try { invalidateScene(); bumpScene(); draw(); } catch (e) { }
+      try { saveAll(true); } catch (e) { }
+      try { renderBoards(); } catch (e) { }
+      try {
+        if (ST.connected && ST.role) {
+          var now = {}, del = [], add = [], i2, c2;
+          for (i2 = 0; i2 < S.objs.length; i2++) now[cidOf(S.objs[i2])] = 1;
+          for (i2 = 0; i2 < _oldCids.length; i2++) if (!now[_oldCids[i2]]) del.push(_oldCids[i2]);
+          for (i2 = 0; i2 < S.objs.length; i2++) {
+            c2 = cidOf(S.objs[i2]);
+            if (_oldCids.indexOf(c2) < 0) add.push(packObj(S.objs[i2]));
+          }
+          if (del.length || add.length) post({ t: "ops", add: add, del: del, upd: [] });
+        }
+      } catch (e1) { }
+      /* 本机历史也要跟着重整，否则恢复之后按撤销会跳回"恢复前"的混乱状态 */
+      histRebase();
+      U.stack.length = 0;
+      cb(true);
+    } catch (e) { cb(false, (e && e.message) || String(e)); }
+  }
+
+  /* 画廊「⋯」→ 恢复协作前的画板：列出备份，点一条就恢复 */
+  function openRestoreMenu() {
+    try {
+      var old = document.getElementById("collab-bk-menu");
+      if (old) { try { old.remove(); } catch (e) { } return; }   /* 再点一次 = 关掉 */
+      if (typeof idbAllRecs !== "function") { toast("这个版本没有本地备份存储"); return; }
+      idbAllRecs("meta").then(function (all) {
+        var mine = (all || []).filter(function (r) {
+          return r && typeof r.key === "string" && r.key.indexOf(BK_PRE) === 0;
+        }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        if (!mine.length) { toast("还没有「协作前」的备份 —— 下次开房或加入房间时会自动留一份"); return; }
+
+        var m = document.createElement("div");
+        m.id = "collab-bk-menu";
+        m.className = "menu show";
+        m.style.cssText = "position:fixed;z-index:9998;left:50%;top:16%;transform:translateX(-50%);" +
+          "min-width:250px;max-width:88vw;max-height:62vh;overflow:auto;box-shadow:0 12px 34px rgba(0,0,0,.28);";
+
+        var head = document.createElement("div");
+        head.className = "mi";
+        head.style.cssText = "opacity:.62;pointer-events:none;font-size:12px;";
+        head.textContent = "选一份「协作前」的备份恢复（共 " + mine.length + " 份）";
+        m.appendChild(head);
+
+        mine.forEach(function (r) {
+          var it = document.createElement("div");
+          it.className = "mi";
+          var t = new Date(r.at || 0);
+          var hh = String(t.getHours()).padStart(2, "0"), mm = String(t.getMinutes()).padStart(2, "0");
+          var dd = (t.getMonth() + 1) + "/" + t.getDate();
+          it.textContent = (r.name || "未命名") + " · " + dd + " " + hh + ":" + mm + " · " + (r.n || 0) + " 个对象";
+          it.title = "恢复到协作开始前的样子";
+          it.onclick = function () {
+            /* 恢复是【就地覆盖】那块板：用户可能已经把协作成果画在上面了，
+               所以必须先问一句。误点的代价是不可逆的。 */
+            try {
+              if (typeof confirm === "function" &&
+                !confirm("把「" + (r.name || "未命名") + "」恢复成 " + (r.n || 0) + " 个对象的协作前状态？\n协作期间新画的内容会丢失。")) return;
+            } catch (e0) { }
+            try { m.remove(); } catch (e) { }
+            bkRestore(r, function (ok, err) {
+              if (ok) { toast("已恢复到协作前的状态（" + (r.n || 0) + " 个对象）"); bkRefreshItem(); }
+              else toast("恢复失败：" + err);
+            });
+          };
+          m.appendChild(it);
+        });
+
+        var cancel = document.createElement("div");
+        cancel.className = "mi sep";
+        cancel.textContent = "取消";
+        cancel.style.textAlign = "center";
+        cancel.onclick = function () { try { m.remove(); } catch (e) { } };
+        m.appendChild(cancel);
+
+        document.body.appendChild(m);
+        /* 点空白关闭（只挂一次，自己摘掉） */
+        setTimeout(function () {
+          var off = function (ev) {
+            if (!document.getElementById("collab-bk-menu")) { document.removeEventListener("pointerdown", off, true); return; }
+            if (m.contains(ev.target)) return;
+            try { m.remove(); } catch (e) { }
+            document.removeEventListener("pointerdown", off, true);
+          };
+          document.addEventListener("pointerdown", off, true);
+        }, 30);
+      }).catch(function () { toast("读取本地备份失败"); });
+    } catch (e) { }
+  }
+
   function doHost() {
     if (!requireName()) return;               /* 没填名字不许进房间（用户要求） */
+    ensureCanvasForCollab();
     var ok = hook();
     if (!ok) { log("白板还没准备好，稍等一秒再试"); return; }
+    /* 1.0.14：开房前留一份快照（必须在 ensureCanvasForCollab 之后 —— 从画廊页开房时
+       那里会新建一块板，过早备份备到的是上一块）。 */
+    collabBackupBefore("host");
     var b = UI.pop.querySelector("#collab-open");
     b.disabled = true;
     ST.me.t0 = Date.now();                    /* 重名排号用：谁先开房谁用原名 */
@@ -2016,10 +3042,14 @@
 
   function doJoin() {
     if (!requireName()) return;
+    ensureCanvasForCollab();
     var ok = hook();
     if (!ok) { log("白板还没准备好，稍等一秒再试"); return; }
     var code = (UI.codeIn.value || "").replace(/\D/g, "");
     if (code.length !== 6) { log("房间号是 6 位数字"); UI.codeIn.focus(); return; }
+    /* 加入房间同样要留「协作前」快照：对方的全量会并进来，
+       原来的内容会被合到一块混了对方东西的板上（用户明确要求的备份点）。 */
+    collabBackupBefore("join");
     var b = UI.pop.querySelector("#collab-join");
     b.disabled = true;
     ST.role = "guest"; ST.code = code; ST.connected = false;
@@ -2047,6 +3077,7 @@
       ST.lanOn = true;
       log("连上了 " + (r.host || "对方") + " 的白板（局域网直连），正在握手…");
       startLive();
+      ST.helloAt = Date.now(); ST.helloTries = 0; ST.stateAt = 0;
       post(stamp({ t: "hello", code: code }));
       paint();
     }).catch(function (e) {
@@ -2058,6 +3089,8 @@
     rtcReset();
     try { window.collabSignal.close(); } catch (e) { }
     try { window.collabBridge.stop(); } catch (e) { }
+    try { stopDigest(); } catch (e) { }
+    try { fxHideAll(); } catch (e) { }
     ST.role = ""; ST.code = ""; ST.connected = false; ST.peerName = ""; ST.peers = 0;
     ST.lanOn = false; ST.remoteReady = false; ST.lastOffer = 0;
     ST.relayOn = false; ST.ice = null; ST.provLogged = "";
@@ -2065,10 +3098,14 @@
     liveCid = ""; liveSent = 0;          // 定时器常驻，断开时只清游标
     try { ecEnd(); } catch (e) { }        /* 对方的橡皮圈不许留在屏幕上 */
     deadCids.clear(); maskSent.clear();   /* 新会话重新建立身份表 */
+    histRebase();                         /* 断开时把本机撤销历史重整成"当前这一版" */
+    U.stack.length = 0;                   /* 撤销栈不跨会话（上一房的东西不该被撤掉） */
     /* 视角跟随/名单一起清：断线后"还在跟随某某"是错觉，下次进房重新选 */
     ST.follow = ""; ST.followers.clear(); ST.roster.clear();
     ST.viewTgt = null; ST.zoomHold = null; zSeenAt = 0; viewSig = ""; ST.zoomInited = false;
     ST.peerName = ""; ST.me.t0 = 0;
+    ST.lassoSent = 0; ST.laserT = 0; ST.laserAt = 0;
+    ST.stateAt = 0; ST.helloAt = 0; ST.helloTries = 0;
     renderPeople();
     imgQueue.length = 0;
     if (imgPump) { clearTimeout(imgPump); imgPump = 0; }
@@ -2140,8 +3177,12 @@
       return;
     }
     if (!ST.me.from) ST.me.from = SID + "u";   /* 本次会话的身份（1 对多时按它区分人） */
+    fpsLoad();                             /* 上次选的同步帧率（默认 60） */
+    fpsProbeStart();                       /* 实测本机刷新率 → 能力档位 */
     buildUI();
+    bkRefreshItem();                      /* 有「协作前」备份才显示恢复入口 */
     startLive();                         // 常驻心跳：没有连接时每拍只读一个变量
+    startDigest();                       /* 反熵对账：连上之后每 3 秒发一次清单 */
     log("协作模块就绪");
   }
   if (document.readyState === "loading") {
@@ -2196,6 +3237,41 @@
     setNoRtc: function (v) { ST.noRtc = !!v; },
     setDiag: function (v) { ST.diag = !!v; },
     dbgSend: function (m) { post(m); },
+    /* 单机验"收到远端擦除"用：没有对端也能把一包 ops 打进接收路径，
+       走的完全是 onMsg 之后同一段代码（applyOps），不是另写一份。 */
+    dbgApply: function (m) { applyOps(m); },
+    cidAt: function (i) { var o = S.objs[i]; return o ? (cidMap.get(o) || cidOf(o)) : ""; },
+    /* ── 1.4.164 跨端撤销 / 协作前备份（回归用）────────────────── */
+    undo: function () { return uUndo(); },
+    undoDepth: function () { return U.stack.length; },
+    undoPeek: function () { var t = U.stack[U.stack.length - 1]; return t ? t.cids.slice() : []; },
+    backupNow: function () { return collabBackupBefore("manual"); },
+    backupCount: function () {
+      return new Promise(function (res) {
+        if (typeof idbAllRecs !== "function") { res(0); return; }
+        idbAllRecs("meta").then(function (all) {
+          res((all || []).filter(function (r) {
+            return r && typeof r.key === "string" && r.key.indexOf(BK_PRE) === 0;
+          }).length);
+        }).catch(function () { res(-1); });
+      });
+    },
+    restoreMenu: function () { openRestoreMenu(); return true; },
+    /* 直达：按最新一份「协作前」备份恢复（探针用；菜单那条路是同一段 bkRestore） */
+    restoreLatest: function () {
+      return new Promise(function (res) {
+        if (typeof idbAllRecs !== "function") { res({ ok: false, err: "no-idb" }); return; }
+        idbAllRecs("meta").then(function (all) {
+          var m = (all || []).filter(function (r) {
+            return r && typeof r.key === "string" && r.key.indexOf(BK_PRE) === 0;
+          }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0];
+          if (!m) { res({ ok: false, err: "no-backup" }); return; }
+          bkRestore(m, function (ok, err) {
+            res({ ok: !!ok, err: err || "", n: (S.objs || []).length, bid: String(S.boardId || "") });
+          });
+        }).catch(function (e) { res({ ok: false, err: String((e && e.message) || e) }); });
+      });
+    },
     /* ── 1.4.161 用户名 / 视角跟随（回归用）─────────────────────────
        setName 走的是真输入框，所以"空名字不许进房"这条能被真实地验到：
        不调 setName 直接 host() 会被 requireName() 挡下（返回 false）。 */
@@ -2292,6 +3368,60 @@
     },
     /* 回归用：模拟"对端/本端断开"（不关页面），验撤销闸门能否自动放开 */
     simDrop: function () { try { teardown(); } catch (e) { } },
+    /* ── 1.4.163 判据探针（只读 + 两个动作）───────────────
+       digest：对账修复计数；fps：帧率协商三档；fx：远端特效层（套索/激光）。
+       lasso/lpts 是"注入一条远端特效"，给单实例探针验渲染侧用。 */
+    digest: function () {
+      return {
+        sent: dgStat.sent, recv: dgStat.recv, maskFixed: dgStat.maskFixed,
+        objFixed: dgStat.objFixed, deadFixed: dgStat.deadFixed, dead: deadCids.size
+      };
+    },
+    digestNow: function () { try { sendDigest(true); return true; } catch (e) { return false; } },
+    fps: function () {
+      return { pref: fpsPref, cap: fpsCap(), peer: ST.peerFps, eff: fpsEff(), measured: fpsMeasured };
+    },
+    setFps: function (v) { fpsSave(v); syncFpsUI(true); return fpsEff(); },
+    fx: function () {
+      var a = document.getElementById("wb-peer-lasso"), b = document.getElementById("wb-peer-laser");
+      return {
+        lasso: !!lassoTgt.on, lassoPts: (lassoTgt.pts || []).length,
+        laser: laserPts.length,
+        lassoCv: !!a, laserCv: !!b
+      };
+    },
+    lasso: function (pts, box) { applyLcur({ on: 1, pts: pts || [], box: box || null }); return true; },
+    lassoEnd: function () { applyLcur({ on: 0 }); return true; },
+    lpts: function (pts, p) { applyLpts({ pts: pts || [], p: p ? 1 : 0 }); return true; },
+    galBtn: function () {
+      var b = document.getElementById("collab-btn-gal");
+      if (!b) return null;
+      var r = b.getBoundingClientRect();
+      return { id: b.id, w: Math.round(r.width), h: Math.round(r.height), y: Math.round(r.top) };
+    },
+    /* 走真实的发送路径（fxSend 读的是 dragMode / S.selStart / S.laser，
+       在页面 evaluate 里赋值命不中模块的词法绑定，所以入口放在模块内） */
+    simLasso: function (pts) {
+      var arr = [];
+      for (var i = 0; i < (pts || []).length; i++) arr.push({ x: pts[i][0], y: pts[i][1] });
+      if (!arr.length) arr = [{ x: 100, y: 100 }, { x: 300, y: 120 }, { x: 320, y: 260 }, { x: 100, y: 240 }];
+      try {
+        S.selStart = { p0: arr[0], cur: arr[arr.length - 1], path: arr };
+        dragMode = "lasso";
+        return true;
+      } catch (e) { return false; }
+    },
+    simLassoEnd: function () { try { dragMode = ""; S.selStart = null; return true; } catch (e) { return false; } },
+    simLaser: function (pts, pointer) {
+      var arr = [], now = Date.now();
+      for (var i = 0; i < (pts || []).length; i++) arr.push({ x: pts[i][0], y: pts[i][1], t: now });
+      if (!arr.length) arr = [{ x: 200, y: 200, t: now }, { x: 260, y: 240, t: now }];
+      try {
+        S.tool = pointer ? "pointer" : "laser";
+        S.laser = { pts: arr, down: true, tStart: now };
+        return true;
+      } catch (e) { return false; }
+    },
     dbg: function () {
       return {
         emTimer: !!emTimer, emBase: emIdx ? emIdx.size : -1,

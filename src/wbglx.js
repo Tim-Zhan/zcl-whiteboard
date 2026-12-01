@@ -116,8 +116,35 @@ const wbglx=(function(){
   /* 初始化失败 = 永久降级（st.init=false）；"现在能不能用"（canUse）只记 why，
      **绝不**再把 st.init 置 false —— 1.4.47 里两者共用一个 ok，
      板子出现过一次文本就把整层永久废掉（has-text 之后再也不会预热/出现）。 */
-  function failInit(w){st.init=false;st.ok=false;st.why=w;return false;}
+  /* `retry=true` 只给"上下文丢失"用：那条路必须允许下次再试（restored 之后要能起来），
+     其它初始化失败仍然永久降级（no-webgl2 之类的重试一万次也没用）。 */
+  function failInit(w,retry){st.init=false;st.ok=false;st.why=w;
+    if(retry){gl=null;tried=false;}return false;}
   function note(w){st.why=w;st.ok=false;return false;}
+
+  /* ===== 1.4.171：WebGL 上下文丢失 =====
+     安卓上很常见的场景（切后台久、低内存回收 GPU 资源、分屏、部分机型省电模式）。
+     丢失之后 `gl` 对象**还在**、所有 GL 调用变成 no-op 且**不抛错**，于是：
+       init() 看见 gl 非空 → return true
+       render() 全程执行完、返回 true
+       show() → 主画布 visibility:hidden，这一层是空的
+     ⇒ 整块白板全白，而且没有任何自愈路径（只能重启 App）。
+     桌面 GPU 上下文几乎不丢，这条链一直埋着没被触发过。 */
+  let ctxLost=false,evHook=false;
+  function onCtxLost(){
+    if(ctxLost)return;
+    ctxLost=true;
+    gl=null;tried=false;
+    st.init=false;st.ok=false;st.why="ctx-lost";
+    W=0;H=0;                     /* 让重连后的第一帧强制走 resize()，重设 fbMS/msOK */
+    msOK=false;
+    try{invalidate();}catch(e){}
+    /* 纹理/缓冲随上下文一起作废：必须重新上传，不能靠 texSig 命中旧缓存 */
+    texList=null;texSig="";texUpSig="";texErr=0;
+    /* 主画布立刻恢复可见（2D 那条路永远是精确的） */
+    try{hide(true);}catch(e){}
+    try{window.dispatchEvent(new CustomEvent("wbglx-ctxlost"));}catch(e){}
+  }
 
   /* ---------- 可用性：任何一条不满足都不用，绝不"尽力渲染" ---------- */
   /* 本层只画 stroke / image。其它类型（文本/形状/便签/表格/贴纸/连线/计时器/
@@ -143,6 +170,10 @@ const wbglx=(function(){
   }
   function canUse(){
     if(typeof S!=="object"||!S)return note("no-S");
+    /* 上下文丢了：这一层一律不接管（init 里已经 hide 过，主画布是可见的）。
+       没有这一句，`tried&&!st.init` 那个永久降级判据会在 restored 之后把人挡在门外。 */
+    if(ctxLost)return note("ctx-lost");
+    if(gl&&gl.isContextLost&&gl.isContextLost()){onCtxLost();return note("ctx-lost");}
     if(!cv||!cv.width)return note("no-canvas");
     if(S.glx===false||S.glxOff)return note("user-off");
     const os=S.objs||[];
@@ -159,9 +190,14 @@ const wbglx=(function(){
     return true;
   }
 
-  /* ---------- 初始化（懒，失败就永久降级） ---------- */
+  /* ---------- 初始化（懒，失败就永久降级；上下文丢失例外，可以重试） ---------- */
   function init(){
-    if(gl)return true;
+    if(gl){
+      /* 事件可能还没派发到，但上下文已经死了：不能拿它当"可用" */
+      if(!gl.isContextLost||!gl.isContextLost())return true;
+      onCtxLost();
+    }
+    if(ctxLost)return failInit("ctx-lost",true);
     if(tried&&!st.init)return false;
     tried=true;
     cvs=document.getElementById("wbglx");
@@ -172,6 +208,22 @@ const wbglx=(function(){
       gl=cvs.getContext("webgl2",{alpha:true,antialias:false,depth:false,stencil:true,preserveDrawingBuffer:false});
     }catch(e){gl=null;}
     if(!gl)return failInit("no-webgl2");
+    if(gl.isContextLost&&gl.isContextLost())return failInit("ctx-lost",true);
+    /* 丢失/恢复只在这一个元素上挂钩，全生命周期挂一次。
+       ⚠ 丢失事件里必须 preventDefault()，否则浏览器不会再发 restored —— 这一层永久报废。 */
+    if(!evHook){
+      evHook=true;
+      try{
+        cvs.addEventListener("webglcontextlost",function(ev){
+          if(ev&&ev.preventDefault)ev.preventDefault();
+          onCtxLost();
+        },false);
+        cvs.addEventListener("webglcontextrestored",function(){
+          ctxLost=false;gl=null;tried=false;W=0;H=0;
+          st.why="ctx-restored";
+        },false);
+      }catch(e){}
+    }
     try{
       /* ---- 三角带：一个实例 = 相邻两行之间的一小段带子 ----
          6 个角点组成 TRIANGLE_STRIP，横向 3 列（左护栏 / 中线 / 右护栏）。
@@ -1282,11 +1334,13 @@ const wbglx=(function(){
   return {
     get ok(){return st.ok;},
     get initOK(){return st.init;},
-    diag(){return {ok:st.ok,init:st.init,why:st.why,segs:st.segs,plain:st.items,holed:st.holed,
+    diag(){return {ok:st.ok,init:st.init,why:st.why,ctxLost:ctxLost,segs:st.segs,plain:st.items,holed:st.holed,
                    drawcalls:st.items+st.holed*2,imgs:st.imgs,frames:st.frames,ms:st.ms,
                    lackImg:st.lackImg,shown:shown,msaa:!!msOK,builds:st.builds,appends:st.appends||0,appendMs:st.appendMs||0,buildMs:st.buildMs||0,tSpan:st.tSpan||0,tUp:st.tUp||0,tTotal:st.tTotal||0,texMs:st.texMs||0,pGeo:st.pGeo||0,pRz:st.pRz||0,dbgW:st.dbgW,dbgCvW:st.dbgCvW,dbgWv:st.dbgWv,dbgH:st.dbgH,dbgCvH:st.dbgCvH,rzMs:st.rzMs||0,rzA:st.rzA||0,rzB:st.rzB||0,tDisp:st.tDisp||0,tVis:st.tVis||0,
                    viewZ:st.viewZ,viewPan:st.viewPan};},
     canUse:canUse,show:show,hide:hide,render:render,invalidate:invalidate,warm:warm,prewarm:prewarm,sizefit:sizefit,
+    /* 1.4.171：上下文丢失态的只读出口（探针要断言"丢了以后主画布可见、恢复后能再接管"） */
+    ctxLost:function(){return ctxLost;},
     /* 1.4.51：几何是否"因为视图扩张而落后于视口"。
        过渡期（合成器预览/分带）不许重建（那是 84~208ms 的同步开销），
        只能先记一笔；手停下来之后由 `scheduleGlxPrewarm` 在 idle 里补。

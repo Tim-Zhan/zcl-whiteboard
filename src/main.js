@@ -3667,9 +3667,34 @@ ipcMain.handle("cloud-sync", async (evt, payload) => {
     /* 远端现有 manifest（没有 = 首次） */
     let remote = { boards: [] };
     const mf = await cloudGet(c, root + "/manifest.json");
-    if (mf.ok && mf.buf) { try { remote = JSON.parse(mf.buf.toString("utf-8")) || { boards: [] }; } catch (e) { remote = { boards: [] }; } }
+    /* ★ 1.4.165：清单"读失败"绝不等于"没有"。
+       旧写法只判 `mf.ok && mf.buf`，其余一律当空清单 —— 然后拿着空清单重写 manifest，
+       把云端其它设备（另一台电脑 / 手机）写的索引整片抹掉：板文件还在 boards/ 里，
+       但谁的清单都不认识它们了。安卓端 1.0.15 之前就是这么把桌面传的板弄丢的
+       （用户报"Windows 上传的白板安卓读不到"）。这里只有"确实不存在"才当首次。 */
+    if (mf.ok && mf.buf) {
+      try { remote = JSON.parse(mf.buf.toString("utf-8")) || { boards: [] }; }
+      catch (e) { _cloudSyncing = false; return { ok: false, err: "read-manifest:parse" }; }
+    } else if (!mf.missing) {
+      _cloudSyncing = false;
+      return { ok: false, err: "read-manifest:" + (mf.err || ("HTTP " + (mf.status || 0))) };
+    }
+    /* 清单 ∪ 目录：目录里有、清单里没有的板（历史上被抹掉的索引）先补进 remoteMap，
+       否则这次重写清单会把它们彻底丢掉。只认 boards/<id>.json 这一种命名。 */
     const remoteMap = new Map();
     for (const b of (remote.boards || [])) if (b && b.id) remoteMap.set(String(b.id), b);
+    try {
+      const lb = await cloudList(c, root + "/boards");
+      if (lb && lb.ok) {
+        for (const it of (lb.items || [])) {
+          if (!it || it.isDir) continue;
+          const mm = /^(.+)\.json$/i.exec(String(it.name || ""));
+          if (!mm || remoteMap.has(mm[1])) continue;
+          remoteMap.set(mm[1], { id: mm[1], name: "", updated: Number(it.mtime) || 0,
+            bytes: Number(it.size) || 0, thumb: "", orphan: 1 });
+        }
+      }
+    } catch (e) { }
 
     /* 回收站 manifest 也先读：① 后面判断"本地删了"要看它 ② 上传时若这个 id 还躺在回收站里，
        要顺手清掉那份，否则恢复过一块板之后云端会同时存在 boards/ 和 deleted/ 两份。
@@ -3956,11 +3981,15 @@ ipcMain.handle("cloud-list", async () => {
   const readMan = async (rel) => {
     const r = await cloudGet(c, rel);
     if (r.auth) return { auth: true };
-    if (!r.ok || !r.buf) return { boards: [] };
-    try { return JSON.parse(r.buf.toString("utf-8")) || { boards: [] }; } catch (e) { return { boards: [] }; }
+    /* ★ 1.4.165：404 是"确实没有"，其它失败是"读不到" —— 不能都当空清单，
+       否则画廊会把"网络抽了一下"显示成"云端一块都没有"。 */
+    if (r.missing) return { boards: [], missing: true };
+    if (!r.ok || !r.buf) return { boards: [], err: r.err || ("HTTP " + (r.status || 0)) };
+    try { return JSON.parse(r.buf.toString("utf-8")) || { boards: [] }; } catch (e) { return { boards: [], err: "parse" }; }
   };
   let m = await readMan(root + "/manifest.json");
   if (m.auth) return { ok: false, err: "auth" };
+  if (m.err) return { ok: false, err: "read-manifest:" + m.err };
   /* 刚备份完的几秒里，123 云端的新 obj 还查不到（写入-可见有延迟，缓存里也可能还留着旧 id），
      直接读会得到"云端一块都没有" —— 症状就是"点了备份，画廊里云端板/分类全没了"。
      只在这个时间窗内退避重读，平时不多花请求。 */
@@ -3973,6 +4002,31 @@ ipcMain.handle("cloud-list", async () => {
       if ((m.boards || []).length) break;
     }
   }
+  /* 1.4.165：清单 ∪ 目录。清单被别的设备覆盖过（或旧版安卓在读取失败时写过空清单）时，
+     板文件还在 boards/ 里、索引却没了 —— 画廊会永远看不到它们。这里补回来。
+     名字先用 id 前缀占位，真正下载下来后用的是板内的真名。 */
+  try {
+    const have = new Set((m.boards || []).map((b) => String((b && b.id) || "")));
+    const lb = await cloudList(c, root + "/boards");
+    if (lb && lb.ok) {
+      for (const it of (lb.items || [])) {
+        if (!it || it.isDir) continue;
+        const mm = /^(.+)\.json$/i.exec(String(it.name || ""));
+        if (!mm || have.has(mm[1])) continue;
+        have.add(mm[1]);
+        const t = Number(it.mtime) || 0;
+        const d = t ? new Date(t) : null;
+        const p2 = (n) => (n < 10 ? "0" : "") + n;
+        const nm = (d && !isNaN(d.getTime()))
+          ? "云端备份 · " + (d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes())
+          : "云端备份 " + mm[1].slice(0, 6);
+        (m.boards = m.boards || []).push({
+          id: mm[1], name: nm, updated: t,
+          bytes: Number(it.size) || 0, thumb: "", orphan: 1
+        });
+      }
+    }
+  } catch (e) { }
   /* 1.4.136：回收站清单**不加**退避重读。用户确认"回收站本身没 bug"，
      而在这里加 300/700/1500 的重试会让"回收站确实是空的"这个常见情况
      多等 2.5 秒才出结果 —— 用慢换一个不存在的缺陷，不划算。 */

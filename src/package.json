@@ -1,6 +1,6 @@
 {
   "name": "zcl-whiteboard",
-  "version": "1.4.162",
+  "version": "1.4.172",
   "description": "ZCL Whiteboard —— 无限画布手写白板（SVG / PDF / Word / PPT 导入，墨迹可回环编辑）",
   "main": "main.js",
   "author": "ZCL",

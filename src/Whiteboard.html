@@ -4681,7 +4681,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <button class="icon-btn back tb-round" id="btn-back" title="返回列表（主页）"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M14.8 4.6 7.4 12l7.4 7.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="board-name" id="board-name" contenteditable="true" spellcheck="false">未命名白板</div>
     <span class="spacer"></span>
-    <button class="icon-btn tb-round tb-avatar" id="btn-avatar" title="账户（离线版：数据只保存在本机）"><span class="fgi" aria-hidden="true">&#xE77B;</span></button>
+    <button class="icon-btn tb-round tb-avatar" id="btn-avatar" title="云端备份（网盘同步）"><span class="fgi" aria-hidden="true">&#xE77B;</span></button>
     <button class="icon-btn tb-round" id="btn-app-more" title="更多"><span class="fgi" aria-hidden="true">&#xE700;</span></button>
   </div>
   <!-- 1.4.136：拖窗手柄。三条硬约束都是从 WM_NCHITTEST 实测出来的（见规则 186）：
@@ -5401,7 +5401,8 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div class="sr-section sr-backup">
       <div class="sr-desc">
         把所有白板自动备份到一个文件夹：<b>每块白板一个文件</b>，保存最新版本。<br>
-        这里是<b>备份，不是存储</b> —— 删掉白板<b>不会</b>删掉这个文件夹里的文件；换电脑或重装后再选同一个文件夹，就能把白板（包括已删掉的）全部导回来。
+        这里是<b>备份，不是存储</b> —— 删掉白板<b>不会</b>删掉这个文件夹里的文件；换电脑或重装后再选同一个文件夹，就能把白板（包括已删掉的）全部导回来。<br>
+        <b>跨设备同步</b>不走这里 —— 用顶栏头像（或画廊右上角云图标）接自己的网盘：123 云盘或任意 WebDAV。
       </div>
       <div class="sr-field"><label>文件夹</label>
         <input id="bk-dir" readonly placeholder="未设置（不会额外备份，数据仍在本机）">
@@ -5759,36 +5760,15 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div style="display:flex;align-items:center;gap:12px;margin:8px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);">
       <img src="assets/applist.png" alt="" style="width:44px;height:44px;object-fit:contain;">
       <div style="font-size:12px;color:var(--g-t2);line-height:1.6">
-        <b style="color:var(--g-text)">ZCL Whiteboard</b> · UI 与交互对标 Microsoft Whiteboard（UWP）<br>
-        官方参考包：Microsoft.Whiteboard_20.11214.5532.AppxBundle · 图标/字体/动画参数均取自官方资源
+        <b style="color:var(--g-text)">ZCL Whiteboard</b> · 免费开源白板，UI 与交互对标 Microsoft Whiteboard（UWP）<br>
+        源码与安装包：<b>github.com/Tim-Zhan/zcl-whiteboard</b> · 网页版（iPad / iPhone 可用）：<b>zcl-whiteboard.pages.dev</b>
       </div>
-    </div>
-    <div style="margin:8px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
-      <b style="color:var(--g-text)">官方技术栈（逆向自 Microsoft.Whiteboard_20.11214.5532.AppxBundle）</b><br>
-      · 引擎：Win2D (Microsoft.Graphics.Canvas 1.23.0) + Direct2D/DirectWrite/Direct3D11 · 数据：LevelDB 本地存储（leveldb.dll）<br>
-      · 墨迹：Windows Ink Analysis + Ink.Vectorize 1.0.2019.00005（墨迹→SVG 矢量，对应本软件 SVG 导出）· 组件：Microsoft.Input.Ink.Vectorize.dll（墨迹矢量化）/ Microsoft.Input.Ink.Analysis.dll（墨迹分析 WinRT 层）已内置 app 目录· 数据传输组件：IDR.DataTransfer<br>
-      · 编译：.NET Native 2.2.27420（AOT）· 动画参数：Fluent 进入 250ms 快进缓出 / 退出 167ms 缓出快进 / 交互 167ms Standard / 按压 scale(.96) / 缩放惯性摩擦 0.85<br>
-      · 识别模型（官方 iadata 权重已解析并内置识别引擎）：ShapeExpert（200 维×588,214 权重，形状识别）、MathSymbolClf（128 维×171,906 权重，数学符号）、MathFormularClf（10 维×1,632 权重，数学公式判定）<br>
-      · 注：模型输入特征提取器位于 WhiteboardWRT.dll 二进制内（未提取），权重已内置，待特征对齐后启用官方识别推理。
-    </div>
-    <div style="margin:8px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
-      <b style="color:var(--g-text)">官方动画演示（Lottie，逆向自 WhiteboardWRT.dll 内嵌 After Effects 数据）</b><br>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
-        <select id="lottie-sel" style="font-size:12px;padding:3px 6px;border:1px solid var(--g-ctl-line);border-radius:8px">
-          <option value="anim_1">官方手写演示（0.43s）</option>
-          <option value="anim_2">官方手写演示 2（0.42s）</option>
-          <option value="anim_4">官方手写演示 3（1.2s）</option>
-          <option value="anim_3">官方引导动画·猫（5.0s）</option>
-          <option value="anim_0">官方引导动画·猫完整版（12s）</option>
-        </select>
-        <button id="lottie-play" style="font-size:12px;padding:3px 12px;border:1px solid var(--g-ctl-line);border-radius:10px;background:var(--g-w1);color:var(--g-text);cursor:pointer">播放 / 暂停</button>
-        <span style="font-size:11px;color:var(--g-t3)">首次播放需加载 lottie 播放器（约 300KB）</span>
-      </div>
-      <div id="lottie-box" style="width:280px;height:180px;margin-top:8px;border:1px dashed var(--g-ctl-line);border-radius:12px;background:var(--g-w1)"></div>
     </div>
     <div style="max-height:62vh;overflow:auto;font-size:13px;line-height:1.8;color:var(--g-text-2)">
       <b>1. 软件简介</b><br>
-      ZCL Whiteboard 是离线自研白板工具，UI 与交互对标 Microsoft Whiteboard UWP。全部数据保存在本地，不联网、不上传、无账号。
+      ZCL Whiteboard 是自研白板工具，UI 与交互对标 Microsoft Whiteboard UWP。<b>本地优先</b>：不登录、不联网也能完整使用，白板默认只存在这台设备上。
+      联网能力全部是<b>可选</b>的 —— 多人协作（房间号，局域网直连或点对点）、云端备份（123 云盘 / 任意 WebDAV）。
+      Windows、Android 与浏览器（iPad / iPhone 同样可用）是同一套功能、同一块板，具体见 19～22 章。
       <br><br><b>2. 画布基础操作</b><br>
       · 平移画布：按住鼠标中键拖动，或按住<b>空格键 / Enter 键</b> + 鼠标左键拖动（2026-11 起 Enter 与空格、中键
         完全同一套平移逻辑，按住哪个都行，两个键同时按住也不会打架），也可用抓手（墨迹面板左下角 ✔ 收起后自动切换抓手）。<br>
@@ -5864,7 +5844,8 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 窗口关闭复用系统标题栏按钮；画廊右上角菜单已修复。<br>
       · 单块白板管理（1.4.12）：卡片右下角<b>三个点</b>（或卡片上右键）弹出菜单 —— 打开、<b>重命名</b>、导出 PNG / SVG、<b>删除</b>。
         重命名用的是应用内弹窗（回车确定、Esc 取消）；删除会二次确认（注意：删除是删应用里的白板，<b>不会</b>删备份文件夹里的那份）。
-      <br><br><b>12. 白板备份（备份，不是存储）</b><br>
+      <br><br><b>12. 本地备份（本机文件夹；备份，不是存储）</b><br>
+      · <b>这一章只讲本机文件夹</b>，不联网。跨设备同步请用第 20 章的云端备份。<br>
       · 入口：画廊右上角 <b>⚙ 设置 → 白板备份</b>，点「选择文件夹」指定位置；实际写入该文件夹下的 <b>ZCL-Whiteboard-Backup</b> 子目录。<br>
       · 结构：每块白板一个 json 文件 + manifest.json 索引 + README.txt；每份都是<b>自包含</b>的（图片按原文存进去），不依赖本机数据库。<br>
       · 保存后自动备份（合并 2.5 秒、节流 60 秒），也可随时点「立即备份」。<br>
@@ -5919,12 +5900,72 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         &nbsp;&nbsp;· <b>书写静默</b>：下笔期间工具栏自动变淡，写完 1 秒恢复。<br>
       · <b>命令面板</b>：按 <b>Ctrl+K</b>，输入名字直接执行 ——「导出」「对齐」「音量」「动效」都行，不用记菜单在第几层。
         它还会搜<b>画布里的文字与便签</b>：输入「预算」，点结果就跳到写着预算的那张便签并居中显示。<br>
-      · <b>首次使用说明</b>：第一次启动会自动弹出 3 页引导；以后想看：设置 → 帮助 →「软件使用说明」。<br>
+      · <b>首次使用说明</b>：第一次启动会自动弹出 4 页引导；以后想看：设置 → 帮助 →「软件使用说明」。<br>
       · <b>PDF 导入</b>（1.4.31 修好）：<b>添加 →「导入 PDF 页面…」</b>选文件，或在资源管理器里
         <b>直接把 PDF 拖进窗口</b>（拖到白板列表上会新建一块板）。解析完成后可选择页码，插入的页面
         以图片形式贴在视口左上角，可移动、缩放、旋转；插错了 <b>Ctrl+Z</b> 撤销。
         页数从 PDF 实际页数读，不再是死上限。<br>
-      <br><br><b>19. 常见问题（FAQ）</b><br>
+      <br><br><b>19. 多人协作（房间号，几个人同时写同一块板）</b><br>
+      · <b>入口</b>：白板页顶栏「协作」→ 填一个用户名 →「开房间」，得到 6 位房间号；
+        对方在自己白板的「协作」里输入这 6 位号 →「加入」就连上。用户名必填（用来在对方视角里区分是谁在写）。<br>
+      · <b>三条通道自动选，你不用管</b>：同一个 Wi-Fi 走局域网直连（最快，内容不出公网）；
+        不同网络走加密的点对点直连；点对点打不通（对称 NAT、封 UDP）时自动转<b>中继</b>，
+        延迟从几十毫秒变成 100~300 毫秒，但不会连不上。<br>
+      · <b>信令只负责牵线</b>：交换连接信息会经过 Cloudflare 与公共 MQTT 两条公网通道（谁通走谁），
+        它们只转发"怎么连"，白板内容走两端之间，服务器上不留副本。<br>
+      · <b>同步内容</b>：新增、移动、擦除、改色、改字都实时同步；参与者的光标与视角在「协作」面板里能看到，
+        可以让视角跟着某个人走。<br>
+      · <b>撤销只撤自己做的</b>：协作期间撤销走跨端栈，不会把别人刚画的一起退掉。
+        协作刚开始会自动在本地留一份「协作前」快照，事后可回退。<br>
+      · <b>断开不影响内容</b>：任一方退出或掉线，两端各自保留本机副本，不会丢。<br>
+      · <b>限制</b>：<b>图片不同步</b>。图片存在各自本机的图片库里，跨机器没有对应文件，传过去只会是空框。
+        要共享图片请改用云盘备份（第 20 章），或者在网页版里把图片插进同一块云端的板。
+      <br><br><b>20. 云端备份（接自己的网盘，三端互通）</b><br>
+      · <b>入口</b>：画板页右上角<b>头像</b>，或画廊右上角<b>云图标</b>。<br>
+      · <b>两种接法</b>：<br>
+        &nbsp;&nbsp;· <b>123 云盘</b>：点渠道 → 弹出登录窗口，登录一次即可。令牌自动保存，到期前会自动续期。<br>
+        &nbsp;&nbsp;· <b>WebDAV</b>：填服务器地址 + 账号 + 应用密码。坚果云、群晖、Nextcloud 都行。
+        123 云盘的地址是 <b>https://webdav.123pan.com/webdav</b>，应用密码在 123 网页版
+        「工具中心 → 第三方挂载 → WebDAV 授权管理 → 添加应用（选读写）」里生成，<b>不是</b>登录密码。<br>
+      · <b>云端目录固定</b>：网盘里的 <b>ZCL-Whiteboard-Backup</b> —— manifest.json（索引）、
+        boards/&lt;id&gt;.json（每块白板一个文件）、thumbs/（缩略图）。Windows、Android、网页版写的是
+        <b>同一份结构</b>，所以三端登同一个网盘就是同一批白板：这边写、那边打开接着写。<br>
+      · <b>自动备份</b>：面板里可设「每天 / 每周」定时备份（含几点），也可以随时点「立即备份」。
+        面板会显示上次备份的时间、传了几块、有没有失败。<br>
+      · <b>恢复</b>：画廊里会列出"只存在云端、本机还没有"的白板，点开即下载。
+        本机删掉的白板<b>不会</b>被云端顺带删掉。<br>
+      · <b>换网盘不串台</b>：每个渠道各记各的同步历史，从 123 换成坚果云不会把记录混在一起。<br>
+      · 没网的时候照常写字，等有网了再备份即可（定时备份失败不会影响本地任何功能）。
+      <br><br><b>21. 多端：Windows / Android / 网页版（iPad、iPhone）</b><br>
+      · 三端是<b>同一套白板内核</b>：同一种操作、同一种文件、同一份云盘结构。用第 20 章接上同一个网盘就互通。<br>
+      · <b>iOS / iPadOS 没有上架 App</b>（需要 Apple 开发者账号，这里不做）。正确用法是：
+        用 <b>Safari</b> 打开 <b>https://zcl-whiteboard.pages.dev/</b> → 点底部<b>分享</b>图标 →
+        <b>添加到主屏幕</b> → 从桌面那个图标启动。这样打开是<b>全屏、没有地址栏</b>，和 App 体感一致；
+        直接开标签页也能用，但只算网页。<br>
+      · <b>网页版能做什么</b>：书写（Apple Pencil 可直接写，力度压感依赖浏览器上报）、荧光笔、橡皮、套索、
+        形状、文本 / 便签、图片与 SVG 导入、导出 PNG / SVG、多人协作、网盘同步。<br>
+      · <b>网页版没有的</b>：PDF 导入与导出 PDF、离线 OCR、计算器、微信分享、本机文件夹备份、检查更新 ——
+        这些依赖桌面版的本地能力。对应的按钮在网页版里会<b>自动隐藏</b>，不会留一个点了没反应的入口。<br>
+      · <b>第一次进网页版</b>：会先看到白板列表和新手引导，点「跳过」→「＋新建」即可开始。
+        iPad 竖屏工具栏在左侧，横屏与手机在底部；鼠标/手指停手两秒多工具栏会自动变淡，碰一下就回来。
+      <br><br><b>22. 数据与隐私（到底什么上网、什么不上网）</b><br>
+      · <b>默认完全本机</b>：不登录也能用全部本地功能；白板存在这台设备的应用数据里，不会后台上传。<br>
+      · <b>只有三种情况会走网络</b>：① 你开了协作（房间号）；② 你接了网盘并上传或开了定时备份；
+        ③ 桌面版启动后检查更新（只读版本号，24 小时最多一次，设置里可关）。<br>
+      · 协作只传白板的笔迹与对象数据，<b>不传图片</b>；信令服务器只牵线，不存内容。<br>
+      · 网盘备份传到你<b>自己的</b>网盘账号。网页版经转发地址走时是纯透传，不在中转服务器落盘。<br>
+      · 删除白板只删本机那份；网盘里的备份要不要删，由你在网盘里决定。
+      <br><br><b>23. 常见问题（FAQ）</b><br>
+      · <b>三端怎么同步？</b>不是实时同步，是<b>经网盘</b>：三端各接同一个 123 云盘 / WebDAV，各自备份与拉取。
+        想同时写同一块板用「协作」，不要靠云盘（云端是整文件覆盖，同时写会互相盖掉）。<br>
+      · <b>协作连不上？</b>先确认两边房间号一致、对方还开着协作面板。同一 Wi-Fi 会走直连，跨网络要能上网
+        （点对点打不通会自动转中继，通常等 3~5 秒）。公司/酒店网络封 UDP 时只能走中继，慢一些但能连。<br>
+      · <b>云盘连不上？</b>WebDAV 的密码必须是<b>应用密码</b>，不是登录密码；地址要带协议头（https://）。
+        123 云盘推荐用内置的登录窗口，比手填 WebDAV 稳。<br>
+      · <b>网页版能装成 App 吗？</b>iPad/iPhone 用「添加到主屏幕」；Android 用 Chrome 菜单里的
+        「添加到主屏幕」也能全屏打开。想要完整功能（PDF、OCR、计算器、本地备份）还是装桌面版或 APK。<br>
+      · <b>网页版很慢？</b>首屏是单文件应用（gzip 后约 1 MB），第一次要下完才能用，之后走缓存会快很多；
+        网络差的时候建议改用桌面版或局域网自建服务（仓库里的 build/web-serve.js）。<br>
       · 导入大 SVG 卡顿：已做同色路径合并与分批解析，极复杂文件仍慢属正常。<br>
       · PDF 选完没反应 / 一直"正在解析"：1.4.30 及更早版本随包 PDF 解析引擎被截断，1.4.31 已更换完整文件；
         解析超过 12 秒会明确报错，不会再无声卡住。<br>
@@ -5935,6 +5976,30 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 擦粗线时两侧都出现凹槽（1.4.12 已修）：旧版把"切口"当成整条截面，会连橡皮没碰到的另一边一起切掉；现在缺口形状完全由橡皮轮廓决定。<br>
       · 卡片三个点点不开 / 重命名没反应（1.4.12 已修）：菜单原先挂在隐藏页、重命名用的 window.prompt 在 Electron 里不可用。
     </div>
+    <!-- 逆向参考与官方动画演示：普通用户用不到，放在正文之后，别挡在「1. 软件简介」前面 -->
+    <div style="margin:12px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
+      <b style="color:var(--g-text)">官方技术栈（逆向自 Microsoft.Whiteboard_20.11214.5532.AppxBundle）</b><br>
+      · 引擎：Win2D (Microsoft.Graphics.Canvas 1.23.0) + Direct2D/DirectWrite/Direct3D11 · 数据：LevelDB 本地存储（leveldb.dll）<br>
+      · 墨迹：Windows Ink Analysis + Ink.Vectorize 1.0.2019.00005（墨迹→SVG 矢量，对应本软件 SVG 导出）· 组件：Microsoft.Input.Ink.Vectorize.dll（墨迹矢量化）/ Microsoft.Input.Ink.Analysis.dll（墨迹分析 WinRT 层）已内置 app 目录· 数据传输组件：IDR.DataTransfer<br>
+      · 编译：.NET Native 2.2.27420（AOT）· 动画参数：Fluent 进入 250ms 快进缓出 / 退出 167ms 缓出快进 / 交互 167ms Standard / 按压 scale(.96) / 缩放惯性摩擦 0.85<br>
+      · 识别模型（官方 iadata 权重已解析并内置识别引擎）：ShapeExpert（200 维×588,214 权重，形状识别）、MathSymbolClf（128 维×171,906 权重，数学符号）、MathFormularClf（10 维×1,632 权重，数学公式判定）<br>
+      · 注：模型输入特征提取器位于 WhiteboardWRT.dll 二进制内（未提取），权重已内置，待特征对齐后启用官方识别推理。
+    </div>
+    <div style="margin:8px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
+      <b style="color:var(--g-text)">官方动画演示（Lottie，逆向自 WhiteboardWRT.dll 内嵌 After Effects 数据）</b><br>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
+        <select id="lottie-sel" style="font-size:12px;padding:3px 6px;border:1px solid var(--g-ctl-line);border-radius:8px">
+          <option value="anim_1">官方手写演示（0.43s）</option>
+          <option value="anim_2">官方手写演示 2（0.42s）</option>
+          <option value="anim_4">官方手写演示 3（1.2s）</option>
+          <option value="anim_3">官方引导动画·猫（5.0s）</option>
+          <option value="anim_0">官方引导动画·猫完整版（12s）</option>
+        </select>
+        <button id="lottie-play" style="font-size:12px;padding:3px 12px;border:1px solid var(--g-ctl-line);border-radius:10px;background:var(--g-w1);color:var(--g-text);cursor:pointer">播放 / 暂停</button>
+        <span style="font-size:11px;color:var(--g-t3)">首次播放需加载 lottie 播放器（约 300KB）</span>
+      </div>
+      <div id="lottie-box" style="width:280px;height:180px;margin-top:8px;border:1px dashed var(--g-ctl-line);border-radius:12px;background:var(--g-w1)"></div>
+    </div>
     <div class="actions"><button class="ghost-btn" data-close="1">关闭</button></div>
   </div>
 </div>
@@ -5943,7 +6008,10 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <div class="modal-bg" id="modal-share">
   <div class="modal">
     <h3>分享</h3>
-    <div class="hint">本软件完全离线。你可以在「导出」中生成 SVG / PNG 发给其他人；SVG 里的墨迹可用本软件重新导入继续编辑。</div>
+    <div class="hint"><b>白板内容默认只在你自己的设备上</b>：不发到任何服务器，也不需要登录。要让别人也能打开，三条路任选 ——
+      ①「导出」生成 SVG / PNG 直接发文件（SVG 里的墨迹用本软件再导入仍可继续编辑）；
+      ② 多人协作：顶栏「协作」开房间，把 6 位房间号给对方，两人同时写同一块板；
+      ③ 云端备份：接你自己的网盘（123 云盘 / WebDAV），换设备登录同一个网盘就能接着用。</div>
     <div class="actions"><button class="ghost-btn" data-close="1">知道了</button></div>
   </div>
 </div>
@@ -7092,18 +7160,43 @@ function paintInterimAfterResize(){
   ctx.setTransform(d,0,0,d,0,0);
   return true;
 }
+/* 1.4.171：软键盘判据用 —— 焦点是否落在可编辑元素上（input / textarea / contenteditable） */
+function _editingNow(){
+  try{
+    const a=document.activeElement;
+    if(!a)return false;
+    if(a.isContentEditable)return true;
+    return /^(INPUT|TEXTAREA)$/.test(a.tagName||"");
+  }catch(e){return false;}
+}
 function resize(){
-  dpr=window.devicePixelRatio||1;
-  const r=holder.getBoundingClientRect(); cvW=r.width; cvH=r.height;
-  cv.width=Math.round(cvW*dpr); cv.height=Math.round(cvH*dpr);
+  const _ndpr=window.devicePixelRatio||1;
+  const _r=holder.getBoundingClientRect();
+  const _nw=Math.max(1,Math.round(_r.width*_ndpr)),_nh=Math.max(1,Math.round(_r.height*_ndpr));
+  /* ===== 1.4.171：尺寸真没变就直接返回 =====
+     `cv.width=…` 是清屏 + 重新分配绘制缓冲，后面还跟着 invalidateScene() 和同步整帧重建。
+     WebView 在大量"其实没变化"的布局抖动里都会发 resize（地址栏收放、分屏切换、
+     输入法候选条、visualViewport 变化）—— 旧实现每次都白付一次几百毫秒。 */
+  if(cv.width===_nw&&cv.height===_nh&&dpr===_ndpr&&
+     Math.abs(cvW-_r.width)<0.5&&Math.abs(cvH-_r.height)<0.5)return false;
+  /* ===== 1.4.171：软键盘（android:windowSoftInputMode=adjustResize）=====
+     弹出/收起键盘各改一次 WebView 高度 ⇒ 一次输入会话两次 resize。这两次内容一点没变
+     （没平移、没缩放、DPR 也没变），却要付"静态层作废 + 同步整帧重建" ——
+     3000 对象的板上就是每次输入卡两下。
+     三条同时成立才走轻路径：宽度不变 + 高度变小 + 焦点在可编辑元素上。
+     轻路径 = 重排缓冲 + 一次 1:1 blit（贴回旧缓存）+ 补齐新露出的底边，**不作废场景缓存**。 */
+  const _kbd=(_nw===cv.width)&&(_nh<cv.height)&&_editingNow();
+  dpr=_ndpr; cvW=_r.width; cvH=_r.height;
+  cv.width=_nw; cv.height=_nh;
   cv.style.width=cvW+"px"; cv.style.height=cvH+"px";
   /* 1.4.110：垫层只在这个尺寸上画（它是"视口"的替身，不是位图的替身）。
      这里**不**给它分配缓冲 —— 从不缩小过的用户不该为此多背一张全屏位图；
      真正需要时由 zbgPaint 惰性分配，之后一直复用（避免手势中途 realloc 清屏）。 */
   zbgHide();
   /* 1.4.111：窗口尺寸变了，缓存余量（`_cacheMdev` 按 min(cvW,cvH) 算）也跟着变，
-     内容层必须先摘掉再重建，否则会按旧余量错位 */
-  try{zmtDetach();}catch(e){}
+     内容层必须先摘掉再重建，否则会按旧余量错位。
+     ⚠ 软键盘那条轻路径【不能】摘：它要的正是不动缓存、直接把旧位图贴回去。 */
+  if(!_kbd){try{zmtDetach();}catch(e){}}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   wbGL.resize();
   /* ===== 1.4.101：窗口尺寸变了 → GPU 过渡层必须【立刻硬撤】 =====
@@ -7119,6 +7212,14 @@ function resize(){
      不做的话，这笔钱会原封不动落到用户第一次缩放的那一帧上（单帧 400ms+）。 */
   try{if(typeof wbglx!=="undefined"&&wbglx&&wbglx.sizefit)wbglx.sizefit();}catch(e){}
   try{laserFit();}catch(e){}
+  if(_kbd){
+    /* 缓存位图仍然有效（内容坐标没变，视口只是矮了一截）⇒ 一次 1:1 blit 顶掉整帧重建。
+       贴不成就老实退回原路径，绝不留下半帧。 */
+    let ok=false;
+    try{ok=paintInterimAfterResize();}catch(e){ok=false;}
+    if(!ok){invalidateScene();_forceFull=true;_rszT=Date.now();draw();}
+    return true;
+  }
   /* ===== 1.4.101：画布被清空后，先把旧画面按新尺寸贴回来 =====
      `cv.width=…` 那一刻画布已经空了，而整帧重建被下面的 80ms 节流挡着 ——
      这段时间画面是纯背景色（闪白）。缓存位图 `_cacheCv` 此刻还是好的，
@@ -7144,7 +7245,30 @@ function resize(){
   }else if(!_rszTimer){
     _rszTimer=setTimeout(()=>{_rszTimer=0;_rszT=Date.now();draw();},80);
   }
+  return true;
 }
+
+/* ===== 1.4.171：resize() 现在"尺寸没变就什么都不做"，所以**依赖它顺手重绘**的调用点
+   必须自己补一次。切页/切板（goCanvas）和"导入即新建板"这两处原来全靠 resize() 末尾
+   那句整帧重建 —— 一旦它早退，画面就停在上一块板上（check-fullband ⑪ 抓到的就是这个）。
+   收成一个函数，免得以后新增调用点时又漏。 */
+function resizeAndRepaint(){
+  if(resize()===false){
+    try{invalidateScene();}catch(e){}
+    _forceFull=true;draw();
+  }
+}
+/* 1.4.171：离屏位图水位取证（真机判据用）。
+   这里**不做**"自动降 dpr"那种猜测 —— dpr 一改，`cv.width` 就不再等于 CSS×DPR，
+   全文件十处 `window.devicePixelRatio` 与"1 设备像素 = 1 像素"的铁律会一起错位，
+   代价是整块画面变糊。先把账单量出来，再决定要不要动。 */
+window.__wbMemDiag=function(){
+  const rows=[];
+  const add=(n,c)=>{try{if(c&&c.width)rows.push({name:n,w:c.width,h:c.height,mb:+((c.width*c.height*4)/1048576).toFixed(2)});}catch(e){}};
+  add("cv",cv);add("cache",_cacheCv);add("band",_bandCv);add("strip",_stripCv);add("pre",_preCv);add("emBatch",_emB);
+  let total=0;for(const r of rows)total+=r.mb;
+  return {dpr:dpr,w:cv.width,h:cv.height,rows:rows,totalMB:+total.toFixed(2)};
+};
 window.addEventListener("resize",resize);
 /* 切换低延迟模式：2D 上下文属性创建后不可改 → 换一个同 id/同位置的新 canvas，
    重新按当前 dpr 设尺寸并整帧重绘（场景缓存全部作废）。任何一步失败就退回原元素，
@@ -7623,6 +7747,46 @@ function emBoxOf(o,em){
     o._emBox={x0,y0,x1,y1,mr};o._emBoxKey=key;
   }
   return o._emBox;
+}
+/* 精确到圆盘的点命中测试（1.4.163）：粗预览里"这个点是不是被擦掉了"必须按圆盘判，
+   不能按并集包围盒判 —— 一条横跨整屏、只在两端各擦一眼的笔，并集包围盒覆盖整条，
+   按盒判就等于【整条不画】：安卓上分带更慢，用户看到的是"有些线条看不到、
+   缩放两下才出现"。按圆盘判需要每个点查一遍遮罩（一条笔可以有几千个盘），
+   所以按"格 = 最大半径"建一次哈希，单点只查周围 9 格。
+   缓存放 WeakMap（不往对象上加 _ 字段 —— 那要同步进 SER_RUNTIME / SNAP_SKIP，规则 6）。 */
+const _emGridCache=new WeakMap();
+function emDiskGrid(o,em){
+  const c=_emGridCache.get(o);
+  if(c&&c.n===em.length)return c;
+  let mr=0;
+  for(let i=0;i<em.length;i++){const d=em[i];if(d.r>mr)mr=d.r;}
+  const cell=Math.max(12,mr||12);
+  const map=new Map();
+  for(let i=0;i<em.length;i++){
+    const d=em[i];
+    if(!(d.r>0))continue;
+    const k=Math.floor(d.x/cell)+","+Math.floor(d.y/cell);
+    let arr=map.get(k);
+    if(!arr){arr=[];map.set(k,arr);}
+    arr.push(d);
+  }
+  const g={n:em.length,cell:cell,map:map};
+  _emGridCache.set(o,g);
+  return g;
+}
+function emDiskHit(g,x,y){
+  const cx=Math.floor(x/g.cell),cy=Math.floor(y/g.cell);
+  for(let dx=-1;dx<=1;dx++){
+    for(let dy=-1;dy<=1;dy++){
+      const arr=g.map.get((cx+dx)+","+(cy+dy));
+      if(!arr)continue;
+      for(let i=0;i<arr.length;i++){
+        const d=arr[i],ddx=x-d.x,ddy=y-d.y;
+        if(ddx*ddx+ddy*ddy<=d.r*d.r)return true;
+      }
+    }
+  }
+  return false;
 }
 /* 局部擦除遮罩的【缓存几何】：把 eraseMask 里的圆盘预先编成两条路径。
    为什么（1.4.45，用户报"缩放巨卡"，4000 笔板实测单次缩放冻结 3.9 秒）：
@@ -9703,11 +9867,19 @@ function paintCoarse(list,wp){
            `ctx.translate(mx*zoom,my*zoom)` 统一施加位移的，笔迹点与 eraseMask
            都处在同一套"对象本地系"里（遮罩存世界坐标、但位移也是世界量）。
            带上 mx 会让位移过的对象断开位置整体偏 mx（拖动中的笔会露出擦掉的墨）。 */
-        const emb=(o.eraseMask&&o.eraseMask.length)?emBoxOf(o,o.eraseMask):null;
+        const emo=(o.eraseMask&&o.eraseMask.length)?o.eraseMask:null;
+        const emb=emo?emBoxOf(o,emo):null;
+        const emg=emo?emDiskGrid(o,emo):null;
         let pen=false;
         for(let j=0;j<p.length;j++){
           const pt=p[j];
-          if(emb&&pt.x>=emb.x0&&pt.x<=emb.x1&&pt.y>=emb.y0&&pt.y<=emb.y1){pen=false;continue;}
+          /* 两级判据：先过并集包围盒（几乎免费，绝大多数点在这里就被排除），
+             落进盒内的再按【真实圆盘】判命中。
+             ⚠ 1.4.163：只按包围盒会"整条不画"——一条横跨整屏、只在两头各擦一眼的笔，
+             并集盒覆盖整条，粗预览里于是整条消失（安卓分带慢，用户能看见这个窗口）。
+             按圆盘判之后语义回到 1.4.162 的目标：擦掉的点不画，没擦的点照画。 */
+          if(emb&&pt.x>=emb.x0&&pt.x<=emb.x1&&pt.y>=emb.y0&&pt.y<=emb.y1
+             &&(emg?emDiskHit(emg,pt.x,pt.y):true)){pen=false;continue;}
           if(pen)ctx.lineTo(pt.x,pt.y);
           else{ctx.moveTo(pt.x,pt.y);pen=true;}
         }
@@ -10237,6 +10409,18 @@ function startBandedFull(sig,list,fast,drag,live,preview){
 }
 /* 分带收尾：全部横带画完 → 校验场景 → 交换画布指针（不拷像素） */
 function finishBanded(b){
+  /* ★ 1.4.163（安卓"某些线条看不到、缩放两下才出现"）：分带只画到一半就"完成"，
+     会把一张【下半截还没画】的位图当成最终缓存 —— 下半屏的笔画从此不出现，
+     直到下一次整帧重建（用户看到的就是"缩放两下才看得见"）。
+     早退来自 advanceBandedFull 的 `if(z<=a)return finishBanded(b)`：本帧连一条带
+     都没推进（遮罩额度用尽 / 工作量超预算 / JS 守卫超时），却当成了整轮结束。
+     判据只看"游标有没有走到缓冲区底边"，与内容无关，成本 O(1)：
+     没走到就作废这一轮、退回整帧重建（慢一帧，但画面一定是全的）。 */
+  if(b && b.cur!=null && b.cur < Math.max(1, cv.height+2*_cacheMdev)-1){
+    _band=null;
+    _forceFull=true;
+    return true;
+  }
   _band=null;
   if(b.rev!==_objsRev||b.sig!==sceneSig().all){
     _forceFull=true;
@@ -11749,6 +11933,14 @@ function draw(fast){
   /* 1.4.16：背景色/网格是【烤进静态层位图】的，必须进失效键。
      原来改设置只调 draw()，_act 判定为 "hit" → 把旧位图贴回来，用户看到"设置点了没反应"。 */
   const _bgChanged=_cacheReady&&(_cacheBg!==S.bg||_cacheGrid!==S.grid);
+  /* ===== 1.0.14：「对方在擦」必须和「我在擦」同样对待 =====
+     协作时橡皮在另一台机器上，本机的 `dragMode` 永远是空 —— 1.4.55/1.4.116/1.4.117
+     那三条"擦除/拖动/书写期绝不走粗预览"的保护全部失效，于是每收到一包远端擦除增量
+     （wbcollab 每 180ms 一包）就整帧重建一次：1/3 分辨率粗底图先上屏（糊）→ 逐带细化（清晰）
+     → 下一包再来一遍。用户看到的正是"电脑端一擦，安卓端就一会糊一会清晰"。
+     判据用一个过期时间戳，由 wbcollab 在应用远端遮罩/删除时刷新（见 applyOps）。
+     注意：这里只读一个全局数值，没连接时恒为 0，零开销。 */
+  const _rErase=+window.__wbRemoteErase>performance.now();
   let _act=null;
   /* 1.4.117：刷新"正在书写"的时间戳（见 INK_GUARD_MS 的注释）。
      `S.drawing` 只在书写期非空；抬笔后靠这个时间戳把守卫再撑 INK_GUARD_MS 毫秒，
@@ -11821,7 +12013,7 @@ function draw(fast){
        45~70ms/帧、帧间隔 p50 75ms；同一条路径走局部重绘只要 4.5~7.9ms/帧。
        只在 `dragMode==="eraser"` 期间放行：这个窗口里唯一的删除来源就是 eraseLive
        （撤销/删除不会改 dragMode），而它必然挂脏区。 */
-    const _shrinkOK=(S.objs.length>=_cacheN)||dragMode==="eraser";
+    const _shrinkOK=(S.objs.length>=_cacheN)||dragMode==="eraser"||_rErase;
     _act=(_shrinkOK&&!_panChanged&&!_zoomChanged&&eraseDirtySmall())?"erase":"full";
   }
   else if(_drag!==_cacheDrag)_act="drag";
@@ -11906,6 +12098,10 @@ function draw(fast){
         而且按下时显示的线条和松手时不一样"。实测见 zoomSettleNow 里那段注释。
         代价：擦除中真的需要整帧时走同步 full（本来就该如此，擦除必须与当前内容逐像素一致）。 */
      &&dragMode!=="eraser"
+     /* 1.0.14：协作时"对方在擦/在拖"与本机擦除同一条理由 —— 见 `_rErase` 的定义。
+        没有这一条，安卓上只要对端一擦，本机就 180ms 一次"糊→清晰"，因为
+        `dragMode` 在接收侧永远是空。 */
+     &&!_rErase
      /* 1.4.116：内容拖动（移动/缩放/旋转对象）同样【绝不】走粗预览/分带。
         底图是 1/3 分辨率、被拖对象画在顶层 ⇒ 整屏就剩一张糊图（用户报的"套索移动时很糊"）。
         拖动期真的需要整帧时走同步 full —— 与擦除同一条理由：拖动必须与当前内容逐像素一致。 */
@@ -11931,6 +12127,9 @@ function draw(fast){
   _lastAct=_act||"hit";
   if(_act==="full")_softFull=false;   /* 自然整帧已经发生过，软标记消费掉（见 finishEraseRepaint） */
   window.__wbAct=_lastAct;   /* 供 verify/_dbg-*.js 读"这一帧走了哪个分支"，正式逻辑不读它 */
+  /* 1.4.164：帧序号。没有它，探针按 rAF 采 __wbAct 采到的是【同一帧重复 N 次】——
+     看起来"每帧都 full"，其实那一帧根本没重画，判断全错。计数器只在重画时递增。 */
+  window.__wbDrawN=(window.__wbDrawN|0)+1;
   /* 1.4.117：「画着画着整屏糊一下」这类报障必须有据可查 —— 只在 `window.__ACTRACE=1` 时记账，
      不设时零开销（不新增属性、不新增闭包）。记的是【分流条件】而不是结论：
      `full` 到底是强制重建（不出粗预览）还是被 1/3 底图分流，取决于
@@ -14458,7 +14657,7 @@ function goCanvas(){
   const pc=$("#page-canvas");pc.classList.remove("anim-in");void pc.offsetWidth;pc.classList.add("anim-in");
   $("#board-name").textContent=S.boardName;
   $("#toolbar-pen").style.display="none";$("#toolbar").style.display="flex";
-  resize();
+  resizeAndRepaint();          /* 1.4.171：不再依赖 resize() 顺手重绘（切板必须自己保证） */
   /* 1.4.144：画布页顶栏只有 3 个圆钮，中间整段空白都该是拖窗手柄（见 windrag-boot） */
   try{ if(window.winDragSync) winDragSync(); }catch(e){}
 }
@@ -15135,6 +15334,9 @@ function renderBoards(enter){
     return true;
   });
   let _cOnly = 0;
+  /* 1.0.17：这些卡片的真名/预览图可能还没拿到（清单被覆盖后只能靠 boards/ 目录补条目），
+     先按占位画，画完再一块一块去补 —— 见 clEnrichCloud。 */
+  const _needMeta = [];
   if (_cloudOnly.length && !S.galSelMode) {
     /* 分类筛选：云端记录里的 cat 是【上传那台机器】的分类 id，本机不一定有同 id，
        所以必须再用 catName 兜一层 —— 否则换机器后"分类里看不到云端的板"（1.4.124 用户报的）。 */
@@ -15173,12 +15375,130 @@ function renderBoards(enter){
         c.appendChild(tag);
       }
       c.appendChild(th); c.appendChild(nm); c.appendChild(foot);
+      if (!bd.thumbData || !bd.name || /^云端备份/.test(String(bd.name))) {
+        _needMeta.push({ id: String(bd.id), updated: bd.updated || 0, bytes: bd.bytes || 0, thumb: bd.thumb || "" });
+      }
       c.addEventListener("click", () => { if (!S.galSelMode) clOpenCloudBoard(String(bd.id)); });
       _frag.appendChild(c);
     }
   }
   g.appendChild(_frag);
   catSelUpdate();
+  if (_needMeta.length) { try { clEnrichCloud(_needMeta); } catch (e) { } }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1.0.17：云端「未下载」卡片的补名 + 补图
+   ---------------------------------------------------------------------------
+   用户报：安卓画廊里没下载过的云端板，既不显示预览图，名字也是"云端备份 3a1b2c"
+   这种看不懂的东西。
+   成因：这些条目不是 manifest 里的，而是 1.0.16 的"清单 ∪ 目录"对账补出来的
+   （见 android-cloud.js reconcileBoards）—— boards/ 目录里只有文件名和 mtime，
+   真名和 thumb 路径都在被覆盖掉的清单条目里。
+
+   做法：先按占位画（不能等，40 块串行问会把首屏拖到几十秒），再后台一块一块问
+   `cloudBridge.meta()`：它用 thumbs/<id>.jpg 拿预览图、用 Range 读板 JSON 尾部
+   拿真名（不下载整块板）。拿到就地改卡片，**不重建画廊** —— 重建会让 40 张卡
+   重播入场动画，看起来像整屏闪了一下。
+   并发 3：每条要 2~3 个请求，串行太慢、并发太高会被网盘限流。
+   桌面端的 preload 没有 meta 入口，这里直接返回，不影响桌面。
+
+   1.0.18（247）：**只补看得见的那几张**。旧实现把整份清单（40 块）一次排进队列，
+   而"补名字"要靠读板 JSON 尾部 —— 123 的服务端不认 Range 时会整块回，一次画廊
+   就是 1~2GB，直接撞穿非会员 1GB/日 的自用下载流量（用户收到的
+   「备份失败：read-manifest: 抱歉！自用下载流量不足…」）。现在每批 8 张，
+   往下滚再补下一批；`cloudBridge` 那边还有 Range 能力探测 + 200 熔断兜底。
+   ══════════════════════════════════════════════════════════════════════════ */
+const _clMetaQ = [];            /* 已排队、正在发请求的 */
+const _clMetaLeft = [];         /* 还没排队（等滚动）：刻意先攒着，别一次问完 */
+let _clMetaBusy = 0;
+/* 服务端不认 Range（回了 200 整块）：名字注定拿不到，只补预览图（每张 10~40KB） */
+let _clMetaNoName = false;
+const CL_META_BATCH = 8;        /* 一批多少张：手机一屏 6~8 张，多排就是为看不见的板付费 */
+function clEnrichCloud(items) {
+  const br = clBridge();
+  if (!br || typeof br.meta !== "function") return;      /* 桌面端没有这个入口 */
+  /* 上次已经判定"不支持 Range"：开局就别再问名字（省掉每张一次探路请求） */
+  if (!_clMetaNoName) {
+    try { if (br.rangeState && br.rangeState() === "off") _clMetaNoName = true; } catch (e) { }
+  }
+  for (const it of (items || [])) {
+    if (_clMetaLeft.some((x) => x.id === it.id)) continue;
+    if (_clMetaQ.some((x) => x.id === it.id)) continue;
+    _clMetaLeft.push(it);
+  }
+  if (_clMetaLeft.length) clMetaScrollHook();
+  clMetaFeed();
+}
+/* 把下一批搬进队列 —— 只在"开画廊"和"滚到接近底部"时调用，不是每完成一条就补。 */
+function clMetaFeed() {
+  while (_clMetaQ.length < CL_META_BATCH && _clMetaLeft.length) _clMetaQ.push(_clMetaLeft.shift());
+  clMetaPump();
+}
+function clMetaPump() {
+  const br = clBridge();
+  if (!br || typeof br.meta !== "function") return;
+  while (_clMetaBusy < 3 && _clMetaQ.length) {
+    const it = _clMetaQ.shift();
+    _clMetaBusy++;
+    const req = _clMetaNoName ? Object.assign({ noname: 1 }, it) : it;
+    Promise.resolve(br.meta(req)).then((m) => {
+      /* 闸②的回执：这次探测到"服务端不认 Range"。不再让它读后续几十块板，
+         只继续补预览图（流量小两个数量级），并说一句实话。 */
+      if (m && m.range === "off" && !_clMetaNoName) {
+        _clMetaNoName = true;
+        try { toast("这个网盘不支持只读文件尾部，为省流量本次只补预览图、不补名字"); } catch (e) { }
+      }
+      if (!m || !m.ok) return;
+      const bd = (CL.cloudBoards || []).find((b) => String(b.id) === it.id);
+      if (!bd) return;
+      let dirty = false;
+      if (m.name && (!bd.name || /^云端备份/.test(String(bd.name)))) { bd.name = m.name; dirty = true; }
+      if (m.thumbData && !bd.thumbData) { bd.thumbData = m.thumbData; dirty = true; }
+      if (m.thumb && !bd.thumb) bd.thumb = m.thumb;
+      if (dirty) clPatchCloudCard(bd);
+    }).catch(() => { }).then(() => {
+      _clMetaBusy--;
+      /* 只在队列里还有货时继续；空了就**停**，等用户往下滚（clMetaScrollHook） */
+      if (_clMetaQ.length) setTimeout(clMetaPump, 50);
+    });
+  }
+}
+/* 滚动到接近底部再补下一批。挂在画廊的滚动容器上，只挂一次。 */
+function clMetaScrollHook() {
+  const sc = document.querySelector("#page-list > .l-main") || document.querySelector(".l-main");
+  if (!sc || sc._clMetaHooked) return;
+  sc._clMetaHooked = true;
+  sc.addEventListener("scroll", () => {
+    if (!_clMetaLeft.length) return;
+    if (_clMetaQ.length || _clMetaBusy) return;
+    const nearBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 320;
+    if (nearBottom) clMetaFeed();
+  }, { passive: true });
+}
+/* 就地改一张卡：只动 .board-thumb 里的图和 .b-name 的字，别碰别的节点
+   （卡片上还有分类角标、时间脚注、长按菜单的手势绑定）。 */
+function clPatchCloudCard(bd) {
+  const id = String(bd.id);
+  const cards = document.querySelectorAll(".board-card.cloud-only");
+  for (const c of cards) {
+    if (String(c.dataset.cid) !== id) continue;
+    const th = c.querySelector(".board-thumb");
+    if (th && bd.thumbData && !th.querySelector("img")) {
+      const im = document.createElement("img");
+      im.src = bd.thumbData; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.draggable = false;
+      th.appendChild(im);
+    }
+    const nm = c.querySelector(".b-name");
+    /* 守卫只认「占位名」是不够的：清单条目的 name 常常是**空串**（1.0.16 对账补出来的孤儿就是
+       这样），卡片按 `(bd.name||"未命名白板")` 画成了「未命名白板」—— 只认 `^云端备份` 的话，
+       真名永远落不到屏上（真机实测：空名那条一直是「未命名白板」）。所以按"与目标名不同"判。 */
+    if (nm && bd.name && String(nm.textContent || "") !== String(bd.name)) {
+      nm.textContent = bd.name;
+      nm.title = bd.name + "（在云端，点击下载后打开）";
+    }
+    break;
+  }
 }
 /* ============================================================
    1.4.12：白板备份文件夹 + 批量导入 SVG
@@ -15217,7 +15537,7 @@ let _bkBusy=false,_bkTimer=null;
 /* 立即备份：把所有白板序列化（serReplacer 保留 dataUrl/板缩略图、剥掉运行时 Image/Path2D）交给主进程写盘 */
 async function backupNow(opt){
   const o=opt||{};
-  if(!bkBridgeOk()){if(o.manual)toast("备份需要桌面版程序");return {ok:false,err:"no-bridge"};}
+  if(!bkBridgeOk()){if(o.manual)toast("本机文件夹备份需要桌面版；安卓 / 网页版请用云盘备份");return {ok:false,err:"no-bridge"};}
   if(!S.bkDir){if(o.manual)toast("请先选择备份文件夹");return {ok:false,err:"no-dir"};}
   if(_bkBusy)return {ok:false,busy:true};
   _bkBusy=true;
@@ -15399,6 +15719,10 @@ function clPaintIcons() {
     if (on) inner = av ? '<img src="' + clEsc(av) + '" alt="">' : '<span style="font-size:12px;font-weight:600">' + initial + "</span>";
     gal.innerHTML = inner;
     gal.title = on ? ("云端备份已连接：" + (nm || "123 云盘")) : "云端备份（未连接）";
+    /* 1.0.14（安卓）：已连接时按钮里是账号首字，单看一个数字读不出"网盘"。
+       给一个 .ok 类，由 android-layout.css 在右下角画个绿点；桌面没有这条样式，
+       类名挂着也不影响外观。 */
+    gal.classList.toggle("ok", on);
   }
 }
 
@@ -15515,7 +15839,7 @@ async function clRefresh() {
 
 /* 打开面板：无论从画板右上角还是画廊右上角点，都是同一个面板 */
 async function clOpenPanel() {
-  if (!clBridge()) { toast("云端备份需要桌面版程序"); return; }
+  if (!clBridge()) { toast("云端备份需要桌面版 / 安卓版 / 网页版打开"); return; }
   clMsg("");
   if (!CL.state || !CL.state.connected) clView("pick");
   /* 1.4.121：先用**已有状态**把面板画出来再刷新。
@@ -15527,6 +15851,16 @@ async function clOpenPanel() {
   await clRefresh();
 }
 
+/* 一个入口对三端：桌面 / 安卓走 clBridge 面板；网页版走 wbweb-cloud.js 注入的面板（window.__wbCloud）；
+   两个都没有 = 直接双击打开的裸 HTML 文件，这时才提示。 */
+function clOpenAny() {
+  if (window.cloudBridge) { clOpenPanel(); return; }
+  if (window.__wbCloud && window.__wbCloud.openPanel) {
+    try { window.__wbCloud.openPanel(); return; } catch (e) { }
+  }
+  toast("云端备份需要桌面版 / 安卓版 / 网页版打开（当前是本地 HTML 文件）");
+}
+
 /* 登录 123（1.4.119 主路径）：开一个真窗口，登录态在独立 partition 里持久化。
    主进程挂了这个 partition 的请求头监听 —— 你登录后网页端自己发请求，令牌就被抄下来了。
    抓到令牌主进程会推 onToken，这里收到就自动 cloud-save(kind:"pan") 落盘并接上。
@@ -15536,6 +15870,11 @@ async function clLogin() {
   const ch = CL_VIEW.pick || "pan";
   const btn = document.querySelector("#cl-login");
   if (btn) { btn.disabled = true; btn.textContent = "正在打开…"; }
+  /* 1.0.12：安卓的登录窗口是**盖在页面上的独立 Activity**，它在前台时面板本来就被挡住；
+     用户切回来若还看见「正在打开…」，只会读成"卡死了"。1.8s 后把文案换成"去哪儿做"。 */
+  const waitT = setTimeout(() => {
+    if (btn && btn.disabled) btn.textContent = "请在登录窗口里完成登录…";
+  }, 1800);
   /* 1.0.7：登录窗口的失败必须落到看得懂的文案上。
      旧版把 login-already-open / timeout 一律说成"打不开登录窗口，请重试"，
      用户反复点只会得到同一句 —— 现在分开说，并且一定把按钮复位（不再永久卡在「正在打开…」）。 */
@@ -15546,10 +15885,12 @@ async function clLogin() {
     "cancelled": "已取消登录。",
     "no-token": "已点「已登录」，但还没读到网盘令牌 —— 请先在窗口里登录到文件列表，再点一次。",
     "no-cookie": "还没读到夸克登录态 —— 请先在窗口里登录，再点「已登录」。",
+    "login-failed": "登录窗口关掉了，但没读到令牌 —— 请在里面登录到网盘文件列表（能看到文件），再点「已登录」。",
     "native-unavailable:webLogin": "这台设备的登录组件没装好，请更新到最新安卓包。"
   };
   let r = null;
   try { r = await br.login({ channel: ch }); } catch (e) { r = { ok: false, err: String((e && e.message) || e) }; }
+  clearTimeout(waitT);
   if (btn) { btn.disabled = false; btn.textContent = "继续"; }
   if (!r || !r.ok) {
     const k = String((r && r.err) || "");
@@ -15559,7 +15900,7 @@ async function clLogin() {
     return;
   }
   clMsg(window.__wbAndroidReady
-    ? "在打开的窗口里正常登录，登录成功后点底部「已登录」就会自动接上（窗口随后可以关掉）。"
+    ? "已拿到登录态，正在连接…（若仍显示未连接，点「继续」再来一次）"
     : "在打开的窗口里正常登录即可，登录成功会自动接上（这个窗口随后可以关掉）。", "#cl-msg-go");
   if (CL.pollT) clearInterval(CL.pollT);
   /* 兜底轮询：万一推送漏了（比如窗口在后台被节流），靠它补上 */
@@ -15737,7 +16078,7 @@ let _clProgHideT = null;
    用户只是点了"删除"，不需要看一段"正在备份到云端…"；失败也不必吵他，
    名单已经在 localStorage 里，下次（手动或定时）同步会继续处理。 */
 async function clSync(manual, silent) {
-  const br = clBridge(); if (!br) { if (manual) toast("云端备份需要桌面版程序"); return { ok: false }; }
+  const br = clBridge(); if (!br) { if (manual) toast("云端备份需要桌面版 / 安卓版 / 网页版打开"); return { ok: false }; }
   if (CL.busy) { if (manual) toast("正在备份中，请稍等…"); return { ok: false, busy: true }; }
   CL.busy = true;
   const pg = silent ? null : document.querySelector("#import-progress");
@@ -16219,7 +16560,7 @@ async function clRestoreOne(id) {
   const onCh = (sel, fn) => { const el = document.querySelector(sel); if (el) el.addEventListener("change", fn); };
   /* 画板页那个按钮的点击在 20980 行用 onclick 绑了（那里要留"没有 cloudBridge 就退回离线提示"的分支），
      这里只绑画廊入口，避免同一个按钮挂两次。 */
-  on("#gal-cloud-btn", clOpenPanel);
+  on("#gal-cloud-btn", clOpenAny);
   on("#cl-login", clLogin);
   on("#cl-renew", clRenew);
   on("#cl-back", () => { clMsg(""); clView("pick"); });
@@ -16711,7 +17052,7 @@ $("#bk-auto").onchange=e=>{
   if(S.bkAuto)scheduleBackup();
 };
 $("#bk-pick").onclick=async()=>{
-  if(!bkBridgeOk()){toast("备份需要桌面版程序");return;}
+  if(!bkBridgeOk()){toast("本机文件夹备份需要桌面版；安卓 / 网页版请用云盘备份");return;}
   const r=await window.backupBridge.pickFolder("选择白板备份文件夹");
   if(!r||!r.ok)return;
   S.bkDir=r.path;saveBackupPrefs();bkStatus("正在检查这个文件夹里已有的备份…");
@@ -19078,7 +19419,7 @@ function eraserContact(e){
   if(!e)return false;
   if(e.buttons&1)return true;
   if(penBtnHeld(e))return true;
-  if(e.pointerType==="pen"&&(e.pressure||0)>0)return true;
+  if(isPenEvt(e)&&(e.pressure||0)>0)return true;
   return false;
 }
 
@@ -19188,6 +19529,30 @@ window.__penPanState=()=>({on:S.penMousePan!==false,device:S.penDevice===true,se
   }catch(e){}
 })();
 
+/* ===== 1.4.171：笔也可能被报成 mouse =====
+   部分 Android 版本 + 部分机型的 WebView 里，S Pen 上报的是 `pointerType==="mouse"`
+   （走"鼠标模式"的驱动一定会这样）。那时压感、笔上按钮、笔活动记账全部失效，
+   而且**完全静默** —— 用户只会觉得"同一个人，在手机上写出来的字没有粗细"。
+   补两条旁证（鼠标的正常读数都不满足，且只在安卓生效，桌面行为一个字节不变）：
+     ① 压力不是鼠标恒定的 0.5；② 报了倾斜角（鼠标恒为 0）。
+   ⚠ 不用"触点尺寸"当判据：鼠标普遍报 width=1，会把普通鼠标误判成笔。 */
+const _isAndroidUA=/Android/i.test((typeof navigator!=="undefined"&&navigator.userAgent)||"");
+function isPenEvt(e){
+  if(!e)return false;
+  if(e.pointerType==="pen")return true;
+  if(!_isAndroidUA||e.pointerType!=="mouse")return false;
+  if(e.pressure>0&&Math.abs(e.pressure-0.5)>0.05)return true;
+  if((e.tiltX||0)!==0||(e.tiltY||0)!==0)return true;
+  return false;
+}
+/* 真机诊断：`__wbPenDiag()` 一眼看出这台机器的笔被报成了什么。
+   只记 pointerdown（不进 pointermove 热路径），代价可以忽略。 */
+const _penDiag={pen:0,touch:0,mouse:0,other:0,last:null};
+window.__wbPenDiag=function(){
+  return {counts:{pen:_penDiag.pen,touch:_penDiag.touch,mouse:_penDiag.mouse,other:_penDiag.other},
+          last:_penDiag.last};
+};
+
 /* 1.4.101：最近一次按下是什么在按（"pen"/"touch"/"mouse"）。
    `dblclick` 是 MouseEvent，身上【没有】pointerType —— 想区分"笔写两下"和
    "鼠标点两下"只能在这里记，见 dblclick 里的 _noTextDbl。 */
@@ -19195,6 +19560,14 @@ let _lastPtrType="mouse";
 holder.addEventListener("pointerdown",e=>{
   if(e.cancelable)e.preventDefault();
   _lastPtrType=e.pointerType||"mouse";
+  /* 1.4.171：笔上报类型取证（只在按下时记，不碰 move 热路径） */
+  try{
+    const _pt=e.pointerType||"mouse";
+    if(_pt==="pen")_penDiag.pen++;else if(_pt==="touch")_penDiag.touch++;
+    else if(_pt==="mouse")_penDiag.mouse++;else _penDiag.other++;
+    _penDiag.last={t:_pt,p:+(e.pressure||0).toFixed(3),tilt:[e.tiltX||0,e.tiltY||0],
+      w:e.width||0,h:e.height||0,btn:e.button,btns:e.buttons,asPen:isPenEvt(e),at:Date.now()};
+  }catch(err){}
   /* ===== 1.4.153：多指手势闸门（见上方 pinch 段的完整说明）=====
      第二根手指落下 → 丢弃正在写的那半截 + 锁存手势态，后续触摸 pointer 全部不进入绘制。
      必须放在所有工具分支之前：笔/橡皮/套索/形状任何一条分支都不该在捏合时启动。 */
@@ -19237,7 +19610,7 @@ holder.addEventListener("pointerdown",e=>{
     if(e.cancelable)e.preventDefault();
   }
   /* ② 笔活动记账：掌拒的判据、以及"笔刚用过"的其它逻辑都读它 */
-  if(e.pointerType==="pen"){
+  if(isPenEvt(e)){
     S._penDown=true; S._penSeen=Date.now();
     _penSeenAt=Date.now();     /* 1.4.77：真见到笔 = 一定有板子（探测还没跑完时靠它兜底） */
     penPreviewHide();
@@ -19269,7 +19642,7 @@ holder.addEventListener("pointerdown",e=>{
      · 笔尖悬空按按钮 → button=2/5，切完就 return（屏幕上还不算落笔）；
      · 笔尖落下时按钮已按着 → 这次是 button=0 但 buttons 仍带 2/32，补切一次，
        然后【照常走普通落笔流程】—— 此时工具已是橡皮，和"先按 E 再落笔"完全一样。 */
-  if(S.penBtnEraser!==false&&e.pointerType==="pen"){
+  if(S.penBtnEraser!==false&&isPenEvt(e)){
     if(e.button===2||e.button===5){
       tempEraserOn("pen");
       /* 1.4.25：这一下若同时报了"接触"（笔尾橡皮端的 button=5 只会在贴到画布时出现；
@@ -19289,7 +19662,7 @@ holder.addEventListener("pointerdown",e=>{
      下一次落笔若已不带笔键位，先还原（否则用户会以为"橡皮粘住了"）。
      1.4.25：不能只看 penBtnHeld —— 笔尖接触时驱动常常不报侧键位，判据换成
      penBtnReleased()（悬空才算松；接触中丢位给 400ms 宽限）。 */
-  if(e.pointerType==="pen"&&S._tempSrc==="pen"&&penBtnReleased(e))tempEraserOff("pen");
+  if(isPenEvt(e)&&S._tempSrc==="pen"&&penBtnReleased(e))tempEraserOff("pen");
   /* 防御：空格/Enter 临时平移、E 键临时橡皮若因焦点切换未还原（keyup 丢失），
      落笔时按当前工具强制复位，否则 pan 分支吞掉笔迹（表现为“选了笔写不了字”）。
      能走到这里说明平移分支没被触发（_spaceDown 为假），复位是幂等的。 */
@@ -19447,7 +19820,7 @@ holder.addEventListener("pointerdown",e=>{
      这就是"看起来不均匀"最直接的一半来源。
      改成：只要是笔（pointerType==="pen"）且报了压力，就启用压感。
      鼠标按下恒报 0.5，继续不启用（否则鼠标画线会随抖动忽粗忽细）。 */
-  const hasPres=S.pressureOn!==false&&e.pressure>0&&(e.pointerType==="pen"||Math.abs(e.pressure-0.5)>0.05);
+  const hasPres=S.pressureOn!==false&&e.pressure>0&&(isPenEvt(e)||Math.abs(e.pressure-0.5)>0.05);
   S.pSmooth=rawP;
   const fxPen=S.effectPen||"off";const fxCol=fxPen==="rainbow"?"#ff4e00":fxPen==="galaxy"?"#ae198d":null;
   /* ===== 1.4.35「吞笔画」根因修复 =====
@@ -19587,12 +19960,12 @@ holder.addEventListener("pointermove",e=>{
   if(S._lpTimer&&(Math.abs(e.clientX-S._lpX)>MOVE_CANCEL_PX||Math.abs(e.clientY-S._lpY)>MOVE_CANCEL_PX))longPressClear();
   /* 拖动读数 HUD 跟着指针走，需要一个最近的屏幕坐标（每帧读事件太贵，存一份就够） */
   S._ptr={x:e.clientX,y:e.clientY};
-  if(e.pointerType==="pen"&&!(e.buttons&1)){ S._penSeen=Date.now(); }
+  if(isPenEvt(e)&&!(e.buttons&1)){ S._penSeen=Date.now(); }
   penPreviewQueue(e);
   /* 1.4.20：笔上按钮的"弦按"补充（浏览器只在第一个键按下时发 pointerdown，
      之后的按键变化一律走 pointermove）—— 这里只是把 E 键的按下/松开补全，
      不判断笔尖是否接触，也不启动擦除。 */
-  if(S.penBtnEraser!==false&&e.pointerType==="pen"){
+  if(S.penBtnEraser!==false&&isPenEvt(e)){
     if(penBtnHeld(e))tempEraserOn("pen");
     else if(S._tempSrc==="pen"&&penBtnReleased(e))tempEraserOff("pen");
   }
@@ -24144,7 +24517,7 @@ window.addEventListener("drop",async e=>{
     }
     newBoard();
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-    try{resize();}catch(err){}
+    try{resizeAndRepaint();}catch(err){}
     await new Promise(r=>setTimeout(r,260));
   }
   for(const f of files){
@@ -25133,7 +25506,7 @@ async function ocrSelection(){
   return ocrRunOnList(list);
 }
 async function ocrRunOnList(list){
-  if(!window.ocrBridge||!window.ocrBridge.recognize){toast("当前环境没有离线 OCR 桥（需要桌面版）");return;}
+  if(!window.ocrBridge||!window.ocrBridge.recognize){toast("离线 OCR 只在桌面版可用（用的是 Windows 系统引擎）");return;}
   /* 图片没解码完就渲染 = 一块空白。ensureImg 是异步的，给它一点时间。 */
   if(list.some(o=>!o.img||!o.imgLoaded)){
     list.forEach(o=>{try{ensureImg(o);}catch(e){}});
@@ -25544,7 +25917,7 @@ function exportSVG(){
    ⚠ 版面由 buildSVG 决定（它的包围盒已经裁掉透明/空白，与本机导出一致）。 */
 async function exportPDF(){
   if(!window.pdfBridge){
-    toast("当前环境不支持 PDF 导出（需要桌面版）");
+    toast("网页版不支持导出 PDF，请用桌面版或安卓版");
     return;
   }
   let svg="";
@@ -26213,7 +26586,9 @@ const WL_IC={
   hand:'<svg viewBox="0 0 24 24"><path d="M9 11V6.4a1.4 1.4 0 0 1 2.8 0V11m0-5.2a1.4 1.4 0 0 1 2.8 0V11m0-3.8a1.4 1.4 0 0 1 2.8 0V15c0 3.4-2.2 5.4-5.4 5.4S6.6 18.2 6.6 15v-3.2a1.4 1.4 0 0 1 2.4-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   search:'<svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.2 15.2 20.5 20.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.6v2.4M12 19v2.4M4.4 4.4l1.7 1.7M17.9 17.9l1.7 1.7M2.6 12H5M19 12h2.4M4.4 19.6l1.7-1.7M17.9 6.1l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  palm:'<svg viewBox="0 0 24 24"><path d="M8.5 12V7.2a1.3 1.3 0 0 1 2.6 0V11m0-2.6a1.3 1.3 0 0 1 2.6 0V11m0-1.4a1.3 1.3 0 0 1 2.6 0v5.2c0 3-2 5.2-5 5.2s-4.3-1.7-4.3-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 20.5 21 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+  palm:'<svg viewBox="0 0 24 24"><path d="M8.5 12V7.2a1.3 1.3 0 0 1 2.6 0V11m0-2.6a1.3 1.3 0 0 1 2.6 0V11m0-1.4a1.3 1.3 0 0 1 2.6 0v5.2c0 3-2 5.2-5 5.2s-4.3-1.7-4.3-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 20.5 21 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24"><path d="M7.2 18.4h9.6a3.4 3.4 0 0 0 .3-6.8 4.9 4.9 0 0 0-9.4-1.2 3.9 3.9 0 0 0-.5 8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  users:'<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.4 19.4c.5-3 2.8-4.8 5.6-4.8s5.1 1.8 5.6 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="17.4" cy="9.6" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.2 14.7c2.4-.2 4.2 1.4 4.6 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
 };
 const WL_PAGES=[
   {title:"用笔画，用笔擦",items:[
@@ -26230,6 +26605,11 @@ const WL_PAGES=[
     {ic:WL_IC.search,t:"Ctrl + K 搜任何功能",d:"输入「导出」「对齐」「音量」「动效」就能直接执行，比记菜单层级快得多。"},
     {ic:WL_IC.key,t:"常用键（全部可改）",d:"Ctrl+Z 撤销 · Ctrl+Y 重做 · 空格+拖动 平移 · 滚轮 缩放 · E 临时橡皮。50 多条快捷键都在 设置 →「快捷键」里，点一行按新键就能改。"},
     {ic:WL_IC.gear,t:"设置里能改一切",d:"右上角 ⋯ 打开设置：动效档位、笔与触控、音量监听、导出与备份都在这里。"}
+  ]},
+  {title:"几个人一起写，换设备接着写",items:[
+    {ic:WL_IC.users,t:"协作：输入房间号就连上",d:"顶栏「协作」→ 填用户名 →「开房间」，把 6 位号发给对方。同一个 Wi-Fi 直连，不同网络自动走公网；有人掉线不会丢内容。"},
+    {ic:WL_IC.cloud,t:"云盘：三端同一批白板",d:"右上角头像接自己的网盘（123 云盘或任意 WebDAV）。Windows、安卓、iPad 登同一个网盘就看到同一批板。"},
+    {ic:WL_IC.gear,t:"默认只存本机",d:"不登录、不联网也能用全部本地功能。只有你开协作或接网盘时才走网络；删掉的白板不会被云端顺带删。"}
   ]}
 ];
 let _wlIdx=0;
@@ -26295,7 +26675,7 @@ function updHint(){
   if(v)el.textContent="v"+v;
 }
 async function updCheck(silent){
-  if(!window.updBridge){ if(!silent)toast("检查更新仅桌面版可用"); return null; }
+  if(!window.updBridge){ if(!silent)toast("检查更新只在桌面版和安卓版可用"); return null; }
   let r=null;
   try{ r=await window.updBridge.check(); }
   catch(e){ r={ok:false,err:String((e&&e.message)||e)}; }
@@ -26378,7 +26758,7 @@ document.querySelectorAll(".menu").forEach(m=>{
     else if(a==="gal-cats")catOpenModal();
     /* 1.4.129：设置改由独立入口打开（顶栏齿轮 / 白板页 ≡），这里只做兼容转发 */
     else if(a==="gal-settings")railToggle(true);
-    else if(a==="gal-cloud"){ if(window.cloudBridge)clOpenPanel(); else toast("离线版：全部数据只保存在本机，无账户体系。"); }
+    else if(a==="gal-cloud"){ $("#settings-rail").classList.remove("show"); clOpenAny(); }
     /* 兼容：这两条是画布页历史入口，虽然菜单里已经不出现，留着重定向到正确位置 */
     else if(a==="open")$("#hidden-open").click();
     else if(a==="back-to-list")goList();
@@ -26659,7 +27039,7 @@ $("#btn-gal-new").onclick=()=>newBoard();
 $("#btn-list-more").onclick=(e)=>{openMoreMenu(0,0,e.currentTarget);};
 $("#btn-app-more").onclick=()=>{ railToggle(); };
 /* 官方顶栏右上角：红色 X 是 1:1 复刻官方 UI 的装饰按钮，不执行任何操作；
-   蓝色圆 = 账户（离线版无账户体系，仅说明）。
+   蓝色圆 = 云端备份入口（不接网盘时面板里就是登录/填 WebDAV 的地方）。
    历史：1.4.78 曾把它接上 window.close()（当时用户反馈"点了没反应"），
    1.4.90 用户明确要求改回纯装饰 —— 所以这里**故意不绑任何事件**。
    关窗/收起请用系统标题栏的 ×（走 main.js 的 win.on("close") → 收进托盘）。
@@ -26667,7 +27047,7 @@ $("#btn-app-more").onclick=()=>{ railToggle(); };
 /* 1.4.118：这个按钮原来只是"离线版"的占位 toast（而且重复绑了两次，后一次覆盖前一次）。
    现在它有真功能：点开云端备份面板。没连账号时面板里就是登录入口，
    所以用户点"账户"看到的仍然是"数据在本机 + 可以接 123 云盘"。 */
-$("#btn-avatar").onclick=()=>{ if(window.cloudBridge)clOpenPanel(); else toast("离线版：全部数据只保存在本机，无账户体系。"); };
+$("#btn-avatar").onclick=()=>{ clOpenAny(); };
 /* 图片保护开关标签同步（settings-rail 打开 / 加载偏好后调用） */
 function syncProtLabel(){
   const lbl=$("#sr-protimg-label");
@@ -27041,15 +27421,15 @@ document.querySelectorAll("#settings-rail .sr-item[data-sr]").forEach(it=>{
     else if(a==="imgfix"){$("#settings-rail").classList.remove("show");ifxOpen();}
     else if(a==="welcome"){welcomeOpen(true);}
     else if(a==="a11y"){scanA11y();$("#settings-rail").classList.remove("show");$("#modal-a11y").classList.add("show");}
-    else if(a==="feedback")toast("反馈：离线版暂不支持发送反馈。");
+    else if(a==="feedback")toast("反馈：请到 GitHub 仓库 Tim-Zhan/zcl-whiteboard 的 Issues 留言。");
     else if(a==="help"){$("#settings-rail").classList.remove("show");$("#modal-help").classList.add("show");}
-    else if(a==="privacy")toast("隐私：全部数据保存在本地，不联网不上传。");
+    else if(a==="privacy")toast("隐私：白板默认只存本机；接网盘才同步到你自己的网盘，协作只传笔迹与对象数据。");
     else if(a==="checkupdate"){updCheck(false);}
     else if(a==="about"){
       /* 1.4.146：版本号从主进程取（app.getVersion），不再在页面里写死 */
       let v="";
       try{v=window.updBridge?window.updBridge.version():"";}catch(e){}
-      toast("ZCL Whiteboard"+(v?" v"+v:"")+" · © 2026 ZCL · 全部数据本地保存。");
+      toast("ZCL Whiteboard"+(v?" v"+v:"")+" · © 2026 ZCL · 白板默认存本机，可接自己的网盘同步。");
     }
     else if(a==="hotkey-reset-all"){
       /* 只有用户明确点它才清空 —— 默认表在 HK_DEFS 里，清空 = 全部回落默认。
@@ -27292,7 +27672,14 @@ const CN_GAP=260;       /* 黏合距离（世界 px）：1× 下约 6.9cm，手�
 const CN_W=258,CN_H=180,CN_PAD=9;
 let cnMapState=null;
 
-function cnClusters(){
+/* 1.4.173：内容地图两处重写，都是「点一下就卡死」的根因。
+   ① 原 cnClusters 是 n² 双层扫描：2000 个对象 ≈ 200 万次矩形相交判断，
+      主线程直接冻 1~2 秒（用户报「按缩略地图整个画板非常卡」）。
+      现在先按 x0 排序、再向右扫，x 方向一超出就 break —— 白板内容天然横向分散，
+      实测退化成 O(n log n)；只有「所有内容挤在一小块」才回到 n²，那种板子本身也画不动。
+   ② objBounds 原来被算两遍（聚类一遍、画图一遍），图片和长笔迹每次都要遍历点数组。
+      现在算一次，两个函数共用同一份 boxes。 */
+function cnBoxes(){
   const os=S.objs||[],arr=[];
   for(let i=0;i<os.length;i++){
     const o=os[i];
@@ -27302,19 +27689,28 @@ function cnClusters(){
     if(!b||!isFinite(b.x)||!isFinite(b.y))continue;
     const w=b.w||0,h=b.h||0;
     if(w<=0&&h<=0)continue;
-    arr.push({x0:b.x,y0:b.y,x1:b.x+w,y1:b.y+h});
+    arr.push({x0:b.x,y0:b.y,x1:b.x+w,y1:b.y+h,type:o.type});
   }
+  return arr;
+}
+function cnClusters(arr){
   const n=arr.length;
   if(!n)return [];
   const par=new Int32Array(n);
   for(let i=0;i<n;i++)par[i]=i;
   const find=i=>{ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; };
   const half=CN_GAP*0.5;
-  for(let i=0;i<n;i++){
-    const b=arr[i],bx0=b.x0-half,by0=b.y0-half,bx1=b.x1+half,by1=b.y1+half;
-    for(let j=i+1;j<n;j++){
-      const q=arr[j];
-      if(bx0<q.x1+half&&q.x0-half<bx1&&by0<q.y1+half&&q.y0-half<by1){
+  const idx=new Array(n);
+  for(let i=0;i<n;i++)idx[i]=i;
+  idx.sort((a,b)=>arr[a].x0-arr[b].x0);
+  for(let ii=0;ii<n;ii++){
+    const i=idx[ii],b=arr[i];
+    const bx1=b.x1+half,by0=b.y0-half,by1=b.y1+half;
+    for(let jj=ii+1;jj<n;jj++){
+      const j=idx[jj],q=arr[j];
+      /* 已按 x0 升序：q 的左边界越过 b 的右边界+半间距 ⇒ 后面的更远，直接停 */
+      if(q.x0-half>bx1)break;
+      if(by0<q.y1+half&&q.y0-half<by1){
         const ra=find(i),rb=find(j);
         if(ra!==rb)par[ra]=rb;
       }
@@ -27384,25 +27780,26 @@ function cnClosePop(){
 function cnDrawMap(){
   const st=cnMapState; if(!st)return;
   const el=$("#cnav-map"),d=Math.max(1,window.devicePixelRatio||1);
-  el.width=Math.round(CN_W*d); el.height=Math.round(CN_H*d);
+  const W=Math.round(CN_W*d),H=Math.round(CN_H*d);
+  /* 只在尺寸真的变了才给 canvas.width 赋值：赋值会重新分配后备缓冲并清屏，
+     iPad 上地址栏伸缩/旋转会反复进来，每次等于丢掉一张纹理。 */
+  if(el.width!==W||el.height!==H){ el.width=W; el.height=H; }
   const g=el.getContext("2d");
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,W,H);
   g.setTransform(d,0,0,d,0,0);
-  g.clearRect(0,0,CN_W,CN_H);
   g.fillStyle="#fbfbf9"; g.fillRect(0,0,CN_W,CN_H);
   const {bb,k,ox,oy}=st;
   const mx=x=>ox+(x-bb.x)*k, my=y=>oy+(y-bb.y)*k;
-  const os=S.objs||[];
-  for(let i=0;i<os.length;i++){
-    const o=os[i];
-    if(!o||o.hidden||o.deleted)continue;
-    let b=null;
-    try{ b=objBounds(o); }catch(e){ continue; }
-    if(!b||!isFinite(b.x))continue;
-    const x=mx(b.x),y=my(b.y);
-    const w=Math.max(1.1,(b.w||0)*k),h=Math.max(1.1,(b.h||0)*k);
-    g.fillStyle=o.type==="image"?"rgba(12,52,250,.30)"
-      :o.type==="stroke"?"rgba(62,62,58,.52)"
-      :o.type==="text"?"rgba(120,120,112,.52)"
+  /* 直接用打开面板时算好的 boxes，不再逐对象重算 objBounds（那是第二遍全量遍历） */
+  const boxes=st.boxes||[];
+  for(let i=0;i<boxes.length;i++){
+    const b=boxes[i];
+    const x=mx(b.x0),y=my(b.y0);
+    const w=Math.max(1.1,(b.x1-b.x0)*k),h=Math.max(1.1,(b.y1-b.y0)*k);
+    g.fillStyle=b.type==="image"?"rgba(12,52,250,.30)"
+      :b.type==="stroke"?"rgba(62,62,58,.52)"
+      :b.type==="text"?"rgba(120,120,112,.52)"
       :"rgba(150,150,142,.48)";
     g.fillRect(x,y,w,h);
   }
@@ -27415,7 +27812,9 @@ function cnDrawMap(){
 function cnOpenPop(){
   /* 画廊/列表页没有画布可跳，点了只提示（按钮跟随缩放条常驻，不单独隐藏） */
   if(S.page!=="canvas"){ toast("先回到画板再用内容地图"); return; }
-  const list=cnClusters();
+  const boxes=cnBoxes();
+  if(!boxes.length){ toast("画板上还没有字迹或图片"); return; }
+  const list=cnClusters(boxes);
   if(!list.length){ toast("画板上还没有字迹或图片"); return; }
   /* 地图范围 = 内容 ∪ 当前视口（人站在空白处时，视口框也得在图上，否则会误判"内容没了"） */
   let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;
@@ -27426,7 +27825,7 @@ function cnOpenPop(){
   const bb={x:x0,y:y0,w:Math.max(1,x1-x0),h:Math.max(1,y1-y0)};
   const k=Math.min((CN_W-CN_PAD*2)/bb.w,(CN_H-CN_PAD*2)/bb.h);
   const ox=CN_PAD+((CN_W-CN_PAD*2)-bb.w*k)/2, oy=CN_PAD+((CN_H-CN_PAD*2)-bb.h*k)/2;
-  cnMapState={list:list,bb:bb,k:k,ox:ox,oy:oy};
+  cnMapState={list:list,boxes:boxes,bb:bb,k:k,ox:ox,oy:oy,vw:innerWidth,vh:innerHeight};
   cnDrawMap();
   const cnt=$("#cnav-cnt");
   if(cnt)cnt.textContent="内容地图 · 共 "+list.length+" 处";
@@ -27456,7 +27855,14 @@ document.addEventListener("click",e=>{
   if(p.contains(e.target)||e.target.closest("#cnav-btn"))return;
   cnClosePop();
 });
-window.addEventListener("resize",()=>{ if(cnMapState)cnClosePop(); });
+/* 1.4.173：原来无条件关闭。iPad/手机上地址栏伸缩、工具栏自动隐藏都会触发 resize，
+   结果是「刚点开就消失、地图根本没机会上屏」（用户报的就是这个）。
+   现在只有视口真的变了（横竖屏切换、分屏拖拽）才关，其余重绘 —— 地图只是快照，重绘很便宜。 */
+window.addEventListener("resize",()=>{
+  const st=cnMapState; if(!st)return;
+  if(Math.abs(innerWidth-(st.vw||0))>100||Math.abs(innerHeight-(st.vh||0))>140){ cnClosePop(); return; }
+  cnDrawMap();
+});
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&cnMapState){ cnClosePop(); }
 });
@@ -27511,7 +27917,7 @@ function calcPopClose(){
 }
 async function calcLaunch(key){
   if(calcLaunching)return;
-  if(!window.calcBridge){toast("计算器只在桌面版可用");return;}
+  if(!window.calcBridge){toast("计算器在网页版不可用，请用桌面版或安卓版");return;}
   /* 同一个型号已经在跑：只把它叫到最前面，别重启 —— 重启会丢掉算到一半的算式。
      真要重启就点「关闭计算器」再选型号，路径明确。 */
   if(calcRunning&&calcSel===key){
