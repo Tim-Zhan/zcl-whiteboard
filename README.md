@@ -14,6 +14,9 @@
 
 <img src="docs/screenshot-canvas.png" width="880" alt="ZCL Whiteboard 实时无限画布">
 
+**iPad / iPhone 没有 App**（不上架 App Store）：用 **Safari** 打开 <https://zcl-whiteboard.pages.dev/> →
+点 **分享** → **添加到主屏幕**，就是一个全屏的白板应用。
+
 </div>
 
 ---
