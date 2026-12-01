@@ -1,7 +1,7 @@
 {
   "name": "zcl-whiteboard",
-  "version": "1.4.162",
-  "description": "Microsoft Whiteboard 平替：永久免费实时白板，压感手写、多人协作、Windows/Android 双端同步，离线可用。",
+  "version": "1.4.172",
+  "description": "Microsoft Whiteboard 平替：永久免费实时白板，压感手写、多人协作、Windows / Android / 网页版三端同步，数据存自己的网盘。",
   "author": "ZCL",
   "license": "MIT",
   "main": "src/main.js",
