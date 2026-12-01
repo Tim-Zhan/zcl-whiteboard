@@ -4323,7 +4323,7 @@ function trayCloudBackup(andQuit) {
     try {
       if (tray) tray.displayBalloon({
         title: "还没配置云端备份",
-        content: "先在「设置 → 云备份」里绑定一个网盘，再用这个菜单项。"
+        content: "先在白板右上角的头像（或画廊右上角的云图标）里绑定一个网盘，再用这个菜单项。"
       });
     } catch (e) { }
     return;
