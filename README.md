@@ -2,7 +2,7 @@
 
 # ZCL Whiteboard — Microsoft Whiteboard 平替
 
-**Windows、安卓、浏览器、iPad 四端同一块板。免费、开源，不注册也能画。**
+**永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iPad 四端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
 [![Android](https://img.shields.io/badge/Android-1.0.21%20APK-3DDC84?style=flat-square)](#开始用)
@@ -27,17 +27,32 @@ iPad / iPhone：装一下这个描述文件 <https://zcl-whiteboard.pages.dev/ZC
 
 做这个的起因很小：Microsoft Whiteboard 导出的东西回不去，SVG 也导不进去。所以第一件事是把「导出还能拖回来接着改」做通，之后才是写字本身。
 
-现在日常用没有缺口了。手写有压感，PDF / Word / PPT / SVG 能导进来继续改，导出的白板拖回来还是可编辑的对象，不是一张图。
-
-不登录，断网也能画。要联网的只有两件事——多人协作、网盘备份，不想用就关掉。板子默认存在本机，接了网盘才多一份到自己账号里。
-
-界面照着 Microsoft Whiteboard 的习惯做的：底部胶囊工具栏、双击改文字、滚轮平移、Ctrl+滚轮缩放，换过来基本不用重新学。
-
-协作靠一个房间号：输同一个号码就是同一块板，同一 Wi-Fi 下直连，跨网走点对点，打不通才转中继。退出后各自留一份本地副本。
-
-代码是 MIT 的。没有登录墙，没有试用期，也没有 Pro 弹窗。
+- **平替**：沿用你熟悉的底部胶囊工具栏、双击改字、滚轮平移、Ctrl+滚轮缩放，上手几乎零成本。
+- **永久免费**：MIT 开源，没有登录墙、没有试用期、没有 Pro 弹窗。
+- **多人协作**：输入房间号就能和同事同时写同一块板；局域网直连，跨网走信令，打不通才转中继。断开或退出后，两端各自保留本地副本。
+- **四端同步**：电脑、手机、浏览器、iPad 进同一个房间号就是同一块板；接同一个网盘，这边写、那边打开接着写。
+- **实时白板**：笔随手写、多人同步即写即见；压感笔锋、局部擦除、缩放不糊都有专门实现，不是「能画就行」。
+- **同款引擎**：界面图标和手写字体取自**微软白板官方安装包**，手写分析走**微软自己的墨迹引擎**（和 OneNote 同一套），计算器跑**卡西欧真固件** —— 不是拿开源库拼的近似实现。见下面「引擎从哪来」。
 
 **[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[用网页版](https://zcl-whiteboard.pages.dev/)** · **[装 iOS 描述文件](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)** · **[看完整功能表](#功能一览看得懂版)**
+
+---
+
+## 引擎从哪来
+
+不是「照着截图仿的」。能拿到真东西的地方都用了真的，下面挑能说清的说：
+
+| 部分 | 我们用的 | 说明 |
+|---|---|---|
+| 界面图标 / 手写字体 | 微软白板官方安装包里的 `FullMDL2Assets` / `Ink Free` / `Comic Sans` | 打包时子集化（848 KB → 3.4 KB），字形一个不少；版权归 Microsoft / Monotype，只在本机渲染 |
+| 手写识别 | Windows 自带的墨迹分析（`Microsoft.Ink.Analysis`，OneNote 同款 Inker） | 不用自己写 OCR；封装它的 `InkAnalyzerHelper.exe` 需自行编译，缺了只隐藏该功能 |
+| 计算器 | 卡西欧 fx-991 真固件，编译成 WebAssembly 跑同一颗 ROM | 界面是仿的，内核是真的；固件版权归卡西欧，不随源码分发 |
+| PDF | PDF.js 渲染成原生分辨率位图，按真实尺寸 1:1 贴进画布 | 零重采样，不是整页缩放糊掉的截图；页面大小按 PDF 里写的来 |
+| Office 版式 | 直接读 OOXML 真值：`sectPr` / `pgMar` / `sldSz` | Word 行高、PPT 画幅按文件里写的来，不猜 |
+| 笔迹手感 | 笔锋锥化、手势阈值、缩放曲线拿同类产品的实测 / 逆向数据反推 | 目标是换过来手不生，不是参数自己拍脑袋 |
+| 工具栏与命令名 | 从官方 `WhiteboardWRT.dll` 里提 UTF-16 字符串，对齐命令表与文案 | 所以菜单叫法、快捷键习惯能和原版对上 |
+
+> 只做「行为对齐」，不打包别人的可执行文件：上面提到的官方二进制品都在本机、由用户自己提供，仓库里只有代码和字体子集。
 
 ---
 
