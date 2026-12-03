@@ -2,11 +2,12 @@
 
 # ZCL Whiteboard — Microsoft Whiteboard 平替
 
-**永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 网页版（iPad、iPhone）三端同步 · 无需登录**
+**永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iOS 主屏应用，四端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
 [![Android](https://img.shields.io/badge/Android-1.0.21%20APK-3DDC84?style=flat-square)](#开始用)
-[![Web](https://img.shields.io/badge/网页版-iPad%20%2F%20iPhone-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
+[![Web](https://img.shields.io/badge/网页版-浏览器直接开-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
+[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
 [![Collaboration](https://img.shields.io/badge/多人协作-实时点对点-e11d48?style=flat-square)](#功能一览看得懂版)
 [![Tests](https://img.shields.io/badge/回归-179%20脚本%20%2F%20约%202200%20断言-orange?style=flat-square)](#测试不是单元测试)
@@ -14,8 +15,10 @@
 
 <img src="docs/screenshot-canvas.png" width="880" alt="ZCL Whiteboard 实时无限画布">
 
-**iPad / iPhone 没有 App**（不上架 App Store）：用 **Safari** 打开 <https://zcl-whiteboard.pages.dev/> →
-点 **分享** → **添加到主屏幕**，就是一个全屏的白板应用。
+**网页版**（任何浏览器，含电脑上的 Chrome / Edge / Safari）：<https://zcl-whiteboard.pages.dev/> —— 打开就能写，不用装。
+
+**iOS / iPadOS 端**：不是 App Store 应用，也不用自己「添加到主屏幕」——
+装一个描述文件，主屏上就会长出一个**独立的全屏图标**：<https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>
 
 </div>
 
@@ -23,15 +26,15 @@
 
 ## 30 秒看懂
 
-ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**永久免费、实时、能多人一起写，Windows、Android 和浏览器是同一套功能、同一块板**。笔迹是带压感的贝塞尔墨迹，PDF / Word / PPT / SVG 能进来接着改，导出去的白板还能再导入编辑。本地优先：不登录、断网也能照写；联网能力都是可选的，数据存在你自己的电脑和你自己的网盘里。
+ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**永久免费、实时、能多人一起写，Windows、Android、浏览器和 iPad 是同一套功能、同一块板**。笔迹是带压感的贝塞尔墨迹，PDF / Word / PPT / SVG 能进来接着改，导出去的白板还能再导入编辑。本地优先：不登录、断网也能照写；联网能力都是可选的，数据存在你自己的电脑和你自己的网盘里。
 
 - **平替**：沿用你熟悉的底部胶囊工具栏、双击改字、滚轮平移、Ctrl+滚轮缩放，上手几乎零成本。
 - **永久免费**：MIT 开源，没有登录墙、没有试用期、没有 Pro 弹窗。
 - **多人协作**：输入房间号就能和同事同时写同一块板；局域网直连，跨网走信令，板子内容不经过我们的服务器。断开或退出后，两端各自保留本地副本。
-- **三端协作 / 三端同步**：电脑、手机、浏览器进同一个房间号就是同一块板；接同一个网盘，这边写、那边打开接着写。
+- **四端协作 / 四端同步**：电脑、手机、浏览器、iPad 进同一个房间号就是同一块板；接同一个网盘，这边写、那边打开接着写。
 - **实时白板**：笔随手写、多人同步即写即见；压感笔锋、局部擦除、缩放不糊都有专门实现，不是"能画就行"。
 
-**[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[直接用网页版](https://zcl-whiteboard.pages.dev/)** · **[看完整功能表](#功能一览看得懂版)**
+**[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[用网页版](https://zcl-whiteboard.pages.dev/)** · **[装 iOS 描述文件](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig)** · **[看完整功能表](#功能一览看得懂版)**
 
 ---
 
@@ -60,8 +63,8 @@ ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**�
 | **多人实时协作** | WebRTC DataChannel + 加密信令 · 白名单指纹一致校验 · 笔迹 / 操作 / 视角全通道 60fps | 房间号即连，多人同写同一块板；断开或退出后本地仍保留完整白板 | 不需要账号，也没有"服务一停板就没了"的问题 |
 | **协作视角跟随** | 视口中心世界坐标同步 · 每端按自身相机还原 | 点一下某个人的名字就跟着他的视角走，1 对多可选人；自己手动缩放或拖画布即退出 | 只传平移量的方案在窗口尺寸不同的两端必然错位 |
 | **用户名与重名排号** | 进房时刻排序 · 张三 / 张三(1) / 张三(2) | 进房间前必须填名字，两端算出的显示名逐字一致；名字记在本机，下次自动填回 | 重名不排号时"跟随谁"会选错人 |
-| **Windows / Android / 网页版三端协作** | 三端共用房间号、传输层与信令 | 电脑上写一半，手机或 iPad 接着写；断开后各自留本地副本 | 同类大多只做单平台或需要账号体系 |
-| **自带网盘的云端同步** | 123 云盘 / 任意 WebDAV（坚果云、群晖、Nextcloud）· sha1 内容指纹增量 + 写后校验 | 同一网盘账号三端互读；历史版本、冲突副本、云端回收站都在 | 没有自己的中转服务器，换网盘不用搬家 |
+| **Windows / Android / 浏览器 / iOS 四端协作** | 四端共用房间号、传输层与信令 | 电脑上写一半，手机或 iPad 接着写；断开后各自留本地副本 | 同类大多只做单平台或需要账号体系 |
+| **自带网盘的云端同步** | 123 云盘 / 任意 WebDAV（坚果云、群晖、Nextcloud）· sha1 内容指纹增量 + 写后校验 | 同一网盘账号四端互读；历史版本、冲突副本、云端回收站都在 | 没有自己的中转服务器，换网盘不用搬家 |
 | **凭据安全** | Windows `safeStorage` / DPAPI 加密 · Android 网页登录抓令牌，不存明文密码 | 网盘密码和令牌不落明文，渲染进程也拿不到 | 不要求你把网盘密码交给第三方白板服务 |
 | **手绘图形识别** | `plotink.js` 几何兜底识别 · 方向桶 / 相交区间 / 整体包围盒切分 | 画歪的线、圆、箭头一键变标准图形 | 不依赖云端识别，本地离线可用 |
 | **手写公式识别** | CoMER + ONNX · `latexToExpr()`，LaTeX 是唯一权威表示 | 手写公式转成可编辑 LaTeX | 可选组件，模型不随包；不用时可以完全不装 |
@@ -126,34 +129,49 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 - **同源页面**：Android 版、网页版和 Windows 版共用同一份 `Whiteboard.html` 与原生桥接口，不是缩水重做。手写、擦除、套索、识别、函数绘制器、计算器都与桌面一致（网页版少了依赖本机能力的那几项，见下）。
 - **同一颗计算器**：桌面与安卓跑同一颗卡西欧真固件（同源内核编译成 WebAssembly），对比度补丁相同，不是 JS 仿制界面。
-- **同一套云**：**123 云盘（内置登录）** 与 **任意 WebDAV**（坚果云 / 群晖 / Nextcloud 等）三端通用；目录结构 `ZCL-Whiteboard-Backup/{manifest.json, boards/<id>.json, thumbs/}`、内容指纹、历史版本、回收站同口径 —— 所以三端登同一个网盘就是同一批白板。阿里云盘、夸克、百度的登录入口已留，文件接口尚未联调（用不了就先选 123 或 WebDAV）。
-- **同一房间号**：三端走同一套传输层 —— 同一 Wi-Fi 走局域网直连，不同网络走加密点对点（WebRTC DataChannel），打不通自动转中继。
+- **同一套云**：**123 云盘（内置登录）** 与 **任意 WebDAV**（坚果云 / 群晖 / Nextcloud 等）四端通用；目录结构 `ZCL-Whiteboard-Backup/{manifest.json, boards/<id>.json, thumbs/}`、内容指纹、历史版本、回收站同口径 —— 所以四端登同一个网盘就是同一批白板。阿里云盘、夸克、百度的登录入口已留，文件接口尚未联调（用不了就先选 123 或 WebDAV）。
+- **同一房间号**：四端走同一套传输层 —— 同一 Wi-Fi 走局域网直连，不同网络走加密点对点（WebRTC DataChannel），打不通自动转中继。
 - **打开即备份**：Windows 在退出或托盘触发时备份（10 分钟去重）；Android 没有可靠退出时机，改为启动后与回前台时触发（同样 10 分钟去重）。
 
-平台差异只有三处：安卓没有局域网扫描（协作自动转公网信令），也没有 Win32 窗口聚焦能力；网页版不能导入 PDF、不能导出 PDF、没有离线 OCR / 计算器 / 本机文件夹备份（这些按钮在网页版里会自动隐藏）。
+平台差异只有三处：安卓没有局域网扫描（协作自动转公网信令），也没有 Win32 窗口聚焦能力；网页版（以及和它同源的 iOS 端）不能导入 PDF、不能导出 PDF、没有离线 OCR / 计算器 / 本机文件夹备份（这些按钮会自动隐藏）。
 
 ---
 
 ## 开始用
 
-**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.172.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
+**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.173.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
 
 **Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.21-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
 
-**iPad / iPhone —— 不需要上架 App Store**
+**网页版 —— 浏览器直接开**
 
-1. 用 **Safari** 打开 <https://zcl-whiteboard.pages.dev/>
-2. 点底部工具栏中间的 **分享** 图标（方框加向上箭头）
-3. 在列表里选 **添加到主屏幕** → 右上角「添加」
-4. 以后从桌面那个图标启动
+<https://zcl-whiteboard.pages.dev/>。电脑上的 Chrome / Edge / Safari 都能用，不用安装、不用注册。iPad / iPhone 上直接在标签页里也能写，但会占掉地址栏和工具栏两段高度；想要全屏体验就装下面的 iOS 端。
 
-这样打开是**全屏、没有地址栏、没有 Safari 工具栏**，和 App 的体感一致（iOS 的 PWA 模式）。直接开标签页也能用，但只是网页。第一次进入会先看到白板列表和新手引导，点「跳过」→「＋新建」即可开始；Apple Pencil 可以直接写，力度压感由 Safari 上报。
+**iOS / iPadOS 端 —— 装一个描述文件，主屏多一个全屏应用**
 
-> 为什么不出 iOS 安装包：上架需要 Apple 开发者账号 + Mac 签名，成本和审核周期都不值当。网页版 + 添加到主屏幕能覆盖日常书写，而且和桌面、安卓共用同一份代码，功能不会落队。
+下载：<https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>（就是本仓库最新 Release 里的 `ZCL-Whiteboard.mobileconfig` 附件，18 KB）
+网页版站点根目录下也放了一份同一文件：`https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig` —— 那边的 MIME 是安装用的，Safari 里点一下直接弹安装，不用先进「文件」App。
 
-**网页版能做什么、不能做什么**
+1. 用 **Safari** 打开上面的链接。**别用微信 / QQ 内置浏览器**——它们不认这个文件类型，会当成坏文件。
+   从 GitHub 下载会先落进「文件 → 下载」，点它一样会进安装流程。
+2. 弹出「此网站正尝试下载一个配置描述文件」→ 点 **允许**。
+3. 打开 **设置**：顶部会出现「已下载描述文件」；没看到就走 **通用 → VPN 与设备管理**。
+4. 点这个描述文件 → 右上角 **安装** → 输锁屏密码 → 再点一次 **安装**。
+5. 回主屏，图标已经在那儿了（名字叫「白板」），点开就是全屏白板，没有地址栏、没有 Safari 工具栏。
 
-| 能做 | 不能做（按钮在网页版里会自动隐藏，不会点了没反应） |
+第一次进入会先看到白板列表和新手引导，点「跳过」→「＋新建」即可开始；Apple Pencil 直接写，压感由系统上报。
+
+**装完和网页版差在哪**：图标是独立的全屏应用（不是网页截图档），并且 iOS 对「主屏应用」有存储豁免——不会因为「7 天没打开」被清掉本地数据，板子不会无故消失。其余功能与网页版完全同源。
+
+**不想要了**：长按图标删除即可卸载。
+
+> 这个描述文件里只有三样东西：一个网址（`https://zcl-whiteboard.pages.dev/`）、一个显示名（白板）、一张图标（就是仓库里的 `icon.png`）。它**不改系统设置、不装任何二进制、不申请任何权限**，生成器源码在 `tools/ios-webclip.js`（`node tools/ios-webclip.js --url=https://你的地址/`），你也可以自己生成一份指向自己的地址。
+>
+> 实在不想装描述文件：Safari 打开 <https://zcl-whiteboard.pages.dev/> → 分享 → 添加到主屏幕，也能得到全屏效果，只是图标是网页截图风格、也没有主屏应用的存储豁免。
+
+**网页版与 iOS 端能做什么、不能做什么**
+
+| 能做 | 不能做（按钮会自动隐藏，不会点了没反应） |
 |---|---|
 | 书写 / 荧光笔 / 橡皮 / 套索 / 形状 / 文本 / 便签 | 导入 PDF、导出 PDF |
 | 图片与 SVG 导入；导出 PNG / SVG | 离线 OCR |
@@ -263,7 +281,7 @@ node check-windrag.js     # 顶栏拖窗（真的去问 Windows WM_NCHITTEST）
 
 ## 也说点实话
 
-- 桌面安装包是 Windows x64；Android 版在 Releases 提供 APK；**iOS 不出安装包，用网页版「添加到主屏幕」**（原因见「开始用」）。
+- 桌面安装包是 Windows x64；Android 版在 Releases 提供 APK；**iOS 端走描述文件 + 主屏应用**（不上架 App Store，也不出 `.ipa`，原因见「开始用」）。
 - 阿里云盘、夸克、百度的登录入口在，但文件接口还没联调；现在可用的是 **123 云盘**与**任意 WebDAV**。安卓没有局域网发现，协作自动转公网信令。
 - 协作是点对点的：同一网段直接连，跨网才用信令服务器牵线（只转发握手，不存你的板）。**退出房间或关掉软件不会把板删除——两端各自把当前板写进本地库，重开软件仍在白板画廊里；配了网盘才额外上传备份。** 它真正的限制是：没有云端历史版本，也没有跨时区的长时间会话托管——房间关掉后别人不能随时连进来续写，但你自己的板一直都在。
 - 极端巨大的板子（十万级对象）仍然吃内存：分带绘制保得住**拖动**，保不住**全览导出**。
@@ -306,6 +324,6 @@ local-first whiteboard · real-time collaboration
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.172 / Android 1.0.21 / 网页版 zcl-whiteboard.pages.dev</sub>
+<sub>Developed by ZCL · 版本 1.4.173 / Android 1.0.21 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
 
 </div>
