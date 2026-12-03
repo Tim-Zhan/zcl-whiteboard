@@ -2,7 +2,7 @@
 
 # ZCL Whiteboard — Microsoft Whiteboard 平替
 
-**永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iOS 主屏应用，四端同步 · 无需登录**
+**Windows、安卓、浏览器、iPad 四端同一块板。免费、开源，不注册也能画。**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
 [![Android](https://img.shields.io/badge/Android-1.0.21%20APK-3DDC84?style=flat-square)](#开始用)
@@ -15,10 +15,9 @@
 
 <img src="docs/screenshot-canvas.png" width="880" alt="ZCL Whiteboard 实时无限画布">
 
-**网页版**（任何浏览器，含电脑上的 Chrome / Edge / Safari）：<https://zcl-whiteboard.pages.dev/> —— 打开就能写，不用装。
+网页版：<https://zcl-whiteboard.pages.dev/>，浏览器打开就写，电脑上也能用。
 
-**iOS / iPadOS 端**：不是 App Store 应用，也不用自己「添加到主屏幕」——
-装一个描述文件，主屏上就会长出一个**独立的全屏图标**：<https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig>
+iPad / iPhone：装一下这个描述文件 <https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig>，主屏会多一个全屏图标，不用去 App Store。
 
 </div>
 
@@ -26,13 +25,17 @@
 
 ## 30 秒看懂
 
-ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**永久免费、实时、能多人一起写，Windows、Android、浏览器和 iPad 是同一套功能、同一块板**。笔迹是带压感的贝塞尔墨迹，PDF / Word / PPT / SVG 能进来接着改，导出去的白板还能再导入编辑。本地优先：不登录、断网也能照写；联网能力都是可选的，数据存在你自己的电脑和你自己的网盘里。
+做这个的起因很小：Microsoft Whiteboard 导出的东西回不去，SVG 也导不进去。所以第一件事是把"导出还能拖回来接着改"做通，之后才是写字本身。
 
-- **平替**：沿用你熟悉的底部胶囊工具栏、双击改字、滚轮平移、Ctrl+滚轮缩放，上手几乎零成本。
-- **永久免费**：MIT 开源，没有登录墙、没有试用期、没有 Pro 弹窗。
-- **多人协作**：输入房间号就能和同事同时写同一块板；局域网直连，跨网走信令，板子内容不经过我们的服务器。断开或退出后，两端各自保留本地副本。
-- **四端协作 / 四端同步**：电脑、手机、浏览器、iPad 进同一个房间号就是同一块板；接同一个网盘，这边写、那边打开接着写。
-- **实时白板**：笔随手写、多人同步即写即见；压感笔锋、局部擦除、缩放不糊都有专门实现，不是"能画就行"。
+现在日常用没有缺口了。手写有压感，PDF / Word / PPT / SVG 能导进来继续改，导出的白板拖回来还是可编辑的对象，不是一张图。
+
+不登录，断网也能画。要联网的只有两件事——多人协作、网盘备份，不想用就关掉。板子默认存在本机，接了网盘才多一份到自己账号里。
+
+界面照着 Microsoft Whiteboard 的习惯做的：底部胶囊工具栏、双击改文字、滚轮平移、Ctrl+滚轮缩放，换过来基本不用重新学。
+
+协作靠一个房间号：输同一个号码就是同一块板，同一 Wi-Fi 下直连，跨网走点对点，打不通才转中继。退出后各自留一份本地副本。
+
+代码是 MIT 的。没有登录墙，没有试用期，也没有 Pro 弹窗。
 
 **[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[用网页版](https://zcl-whiteboard.pages.dev/)** · **[装 iOS 描述文件](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)** · **[看完整功能表](#功能一览看得懂版)**
 
