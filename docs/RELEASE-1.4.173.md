@@ -9,7 +9,7 @@
 | 平台 | 文件 / 入口 | 说明 |
 |---|---|---|
 | Windows 10 / 11 x64 | `ZCL-Whiteboard-Setup-x64-1.4.173.exe` | 双击安装，覆盖旧版即可；数据不动 |
-| Android | `ZCL-Whiteboard-Android-1.0.22-debug.apk` | 1.0.22 起去掉函数绘制器入口；debug 签名，安装时提示"未知来源"，允许即可 |
+| Android | `ZCL-Whiteboard-Android-1.0.23-debug.apk` | debug 签名，安装时提示"未知来源"，允许即可 |
 | iOS / iPadOS | `ZCL-Whiteboard.mobileconfig` → <https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig> | 描述文件（18 KB），装完主屏出现全屏图标；不上架 App Store |
 | 任意浏览器（含电脑） | <https://zcl-whiteboard.pages.dev/> | 打开就能写，不用安装；功能略少于桌面版（见下表） |
 
@@ -36,8 +36,9 @@
 - **手机上的长弹窗能滚了。** 云盘同步面板以前是 `position:fixed` 且没有限高，iPhone 上底部按钮
   直接被裁掉、手指往上滑整页不动；现在按视口限高、自己滚，滚到底不带动白板。
   同理修了长对话框（`align-items:center` 在内容超屏时顶部滚不到的老坑）。
-- **函数绘制器在手机、安卓、浏览器上一律收起。** 它要开第二个独立窗口，这三端没有对应物，
-  以前图标留着、点了只弹「组件未就绪」。现在按钮和设置里的那行开关一起隐藏，桌面端不受影响。
+- **函数绘制器在浏览器 / iOS 上收起**（它要开第二个独立窗口，浏览器里没有对应物），
+  按钮和设置里那行开关一起隐藏。**安卓不受影响** —— 那边是同一份 `plot.html` 装进全屏浮层，
+  一直是能用的（1.0.22 误藏过一版，1.0.23 已恢复）。
 
 **还是慢的话**：整份 580 KB，国内直连 Cloudflare 实测 40~100 KB/s。想彻底不等，就在局域网里跑
 `node build/web-serve.js`，手机连同一个 Wi-Fi 打开电脑的 `http://192.168.x.x:8080/`。
