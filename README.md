@@ -7,7 +7,7 @@
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
 [![Android](https://img.shields.io/badge/Android-1.0.21%20APK-3DDC84?style=flat-square)](#开始用)
 [![Web](https://img.shields.io/badge/网页版-浏览器直接开-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
-[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig)
+[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
 [![Collaboration](https://img.shields.io/badge/多人协作-实时点对点-e11d48?style=flat-square)](#功能一览看得懂版)
 [![Tests](https://img.shields.io/badge/回归-179%20脚本%20%2F%20约%202200%20断言-orange?style=flat-square)](#测试不是单元测试)
@@ -18,7 +18,7 @@
 **网页版**（任何浏览器，含电脑上的 Chrome / Edge / Safari）：<https://zcl-whiteboard.pages.dev/> —— 打开就能写，不用装。
 
 **iOS / iPadOS 端**：不是 App Store 应用，也不用自己「添加到主屏幕」——
-装一个描述文件，主屏上就会长出一个**独立的全屏图标**：<https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>
+装一个描述文件，主屏上就会长出一个**独立的全屏图标**：<https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig>
 
 </div>
 
@@ -34,7 +34,7 @@ ZCL Whiteboard 是可以直接顶上 Microsoft Whiteboard 的开源白板：**�
 - **四端协作 / 四端同步**：电脑、手机、浏览器、iPad 进同一个房间号就是同一块板；接同一个网盘，这边写、那边打开接着写。
 - **实时白板**：笔随手写、多人同步即写即见；压感笔锋、局部擦除、缩放不糊都有专门实现，不是"能画就行"。
 
-**[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[用网页版](https://zcl-whiteboard.pages.dev/)** · **[装 iOS 描述文件](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig)** · **[看完整功能表](#功能一览看得懂版)**
+**[下载 Windows 安装包](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[下载 Android APK](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest)** · **[用网页版](https://zcl-whiteboard.pages.dev/)** · **[装 iOS 描述文件](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)** · **[看完整功能表](#功能一览看得懂版)**
 
 ---
 
@@ -149,10 +149,10 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 **iOS / iPadOS 端 —— 装一个描述文件，主屏多一个全屏应用**
 
-下载：<https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>（就是本仓库最新 Release 里的 `ZCL-Whiteboard.mobileconfig` 附件，18 KB）
+下载：<https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig>（18 KB；站点给的 MIME 就是安装用的，Safari 里点一下直接弹安装）
+备用：本仓库 Releases 里的 `ZCL-Whiteboard.mobileconfig` 附件，内容相同（GitHub 只会先把它存进「文件 → 下载」，点一下同样进安装流程）
 
 1. 用 **Safari** 打开上面的链接。**别用微信 / QQ 内置浏览器**——它们不认这个文件类型，会当成坏文件。
-   从 GitHub 下载会先落进「文件 → 下载」，点它一样会进安装流程。
 2. 弹出「此网站正尝试下载一个配置描述文件」→ 点 **允许**。
 3. 打开 **设置**：顶部会出现「已下载描述文件」；没看到就走 **通用 → VPN 与设备管理**。
 4. 点这个描述文件 → 右上角 **安装** → 输锁屏密码 → 再点一次 **安装**。
