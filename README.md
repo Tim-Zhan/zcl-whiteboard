@@ -25,7 +25,7 @@ iPad / iPhone：装一下这个描述文件 <https://zcl-whiteboard.pages.dev/ZC
 
 ## 30 秒看懂
 
-做这个的起因很小：Microsoft Whiteboard 导出的东西回不去，SVG 也导不进去。所以第一件事是把"导出还能拖回来接着改"做通，之后才是写字本身。
+做这个的起因很小：Microsoft Whiteboard 导出的东西回不去，SVG 也导不进去。所以第一件事是把「导出还能拖回来接着改」做通，之后才是写字本身。
 
 现在日常用没有缺口了。手写有压感，PDF / Word / PPT / SVG 能导进来继续改，导出的白板拖回来还是可编辑的对象，不是一张图。
 
