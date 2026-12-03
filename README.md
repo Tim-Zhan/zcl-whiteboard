@@ -150,7 +150,6 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 **iOS / iPadOS 端 —— 装一个描述文件，主屏多一个全屏应用**
 
 下载：<https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>（就是本仓库最新 Release 里的 `ZCL-Whiteboard.mobileconfig` 附件，18 KB）
-网页版站点根目录下也放了一份同一文件：`https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig` —— 那边的 MIME 是安装用的，Safari 里点一下直接弹安装，不用先进「文件」App。
 
 1. 用 **Safari** 打开上面的链接。**别用微信 / QQ 内置浏览器**——它们不认这个文件类型，会当成坏文件。
    从 GitHub 下载会先落进「文件 → 下载」，点它一样会进安装流程。
