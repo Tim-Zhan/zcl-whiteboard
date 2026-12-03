@@ -5,7 +5,7 @@
 **永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iPad 四端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
-[![Android](https://img.shields.io/badge/Android-1.0.22%20APK-3DDC84?style=flat-square)](#开始用)
+[![Android](https://img.shields.io/badge/Android-1.0.23%20APK-3DDC84?style=flat-square)](#开始用)
 [![Web](https://img.shields.io/badge/网页版-浏览器直接开-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
 [![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
@@ -145,13 +145,13 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 ## 一台电脑、一台手机、一个浏览器，同一块板
 
-- **同源页面**：Android 版、网页版和 Windows 版共用同一份 `Whiteboard.html` 与原生桥接口，不是缩水重做。手写、擦除、套索、识别、计算器都与桌面一致（网页版少了依赖本机能力的那几项，见下；函数绘制器只有桌面有——它要开第二个窗口，浏览器和手机上没有对应物，图标已经藏掉）。
+- **同源页面**：Android 版、网页版和 Windows 版共用同一份 `Whiteboard.html` 与原生桥接口，不是缩水重做。手写、擦除、套索、识别、计算器、函数绘制器都与桌面一致——函数绘制器桌面是独立窗口，安卓是同一份 `plot.html` 装进全屏浮层（竖屏改上下排，键盘换成 35 键函数键盘），画好一样能一键插回白板。网页版少了依赖本机能力的那几项，见下。
 - **同一颗计算器**：桌面与安卓跑同一颗卡西欧真固件（同源内核编译成 WebAssembly），对比度补丁相同，不是 JS 仿制界面。
 - **同一套云**：**123 云盘（内置登录）** 与 **任意 WebDAV**（坚果云 / 群晖 / Nextcloud 等）四端通用；目录结构 `ZCL-Whiteboard-Backup/{manifest.json, boards/<id>.json, thumbs/}`、内容指纹、历史版本、回收站同口径 —— 所以四端登同一个网盘就是同一批白板。阿里云盘、夸克、百度的登录入口已留，文件接口尚未联调（用不了就先选 123 或 WebDAV）。
 - **同一房间号**：四端走同一套传输层 —— 同一 Wi-Fi 走局域网直连，不同网络走加密点对点（WebRTC DataChannel），打不通自动转中继。
 - **打开即备份**：Windows 在退出或托盘触发时备份（10 分钟去重）；Android 没有可靠退出时机，改为启动后与回前台时触发（同样 10 分钟去重）。
 
-平台差异都在按钮层面，点了不会有「没反应」：安卓没有局域网扫描（协作自动转公网信令），也没有 Win32 窗口聚焦能力，函数绘制器同样收起（它要开独立窗口，手机上没有对应物）；网页版以及和它同源的 iOS 端不能导入 / 导出 PDF，没有离线 OCR、计算器、函数绘制器、本机文件夹备份 —— 这些图标会直接隐藏，不会留一个点了没反应的按钮。
+平台差异都在按钮层面，点了不会有「没反应」：安卓没有局域网扫描（协作自动转公网信令），也没有 Win32 窗口聚焦能力；网页版以及和它同源的 iOS 端不能导入 / 导出 PDF，没有离线 OCR、计算器、函数绘制器、本机文件夹备份 —— 这些图标会直接隐藏，不会留一个点了没反应的按钮。
 
 ---
 
@@ -159,7 +159,7 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 **Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.173.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
 
-**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.22-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
+**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.23-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
 
 **网页版 —— 浏览器直接开**
 
@@ -202,7 +202,7 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 |---|---|
 | 书写 / 荧光笔 / 橡皮 / 套索 / 形状 / 文本 / 便签 | 导入 PDF、导出 PDF |
 | 图片与 SVG 导入；导出 PNG / SVG | 离线 OCR |
-| 多人协作（房间号，和桌面、安卓互通） | 计算器（卡西欧固件是本地进程）、函数绘制器（要开第二窗口） |
+| 多人协作（房间号，和桌面、安卓互通） | 计算器（卡西欧固件是本地进程）、函数绘制器（要开第二窗口；安卓有，网页版没有） |
 | 网盘同步（123 云盘 / 任意 WebDAV） | 本机文件夹备份、微信分享、检查更新 |
 
 **想改代码**：需要 Node.js 18+。
@@ -351,6 +351,6 @@ local-first whiteboard · real-time collaboration
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.173 / Android 1.0.22 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
+<sub>Developed by ZCL · 版本 1.4.173 / Android 1.0.23 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
 
 </div>
