@@ -1,7 +1,7 @@
 {
   "name": "zcl-whiteboard",
   "version": "1.4.173",
-  "description": "Microsoft Whiteboard 平替：永久免费实时白板，压感手写、多人协作、Windows / Android / 浏览器 / iOS 主屏应用四端同步，数据存自己的网盘。",
+  "description": "按 Microsoft Whiteboard 的习惯做的开源手写白板：Windows、安卓、浏览器、iPad 同一块板，不注册也能画，板子存在本机和自己的网盘里。",
   "author": "ZCL",
   "license": "MIT",
   "main": "src/main.js",
