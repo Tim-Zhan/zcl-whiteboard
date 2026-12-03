@@ -10,7 +10,7 @@
 |---|---|---|
 | Windows 10 / 11 x64 | `ZCL-Whiteboard-Setup-x64-1.4.173.exe` | 双击安装，覆盖旧版即可；数据不动 |
 | Android | `ZCL-Whiteboard-Android-1.0.21-debug.apk` | debug 签名，安装时系统会提示"未知来源"，允许即可 |
-| iOS / iPadOS | `ZCL-Whiteboard.mobileconfig` → <https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig> | 描述文件（18 KB），装完主屏出现全屏图标；不上架 App Store |
+| iOS / iPadOS | `ZCL-Whiteboard.mobileconfig` → <https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig> | 描述文件（18 KB），装完主屏出现全屏图标；不上架 App Store |
 | 任意浏览器（含电脑） | <https://zcl-whiteboard.pages.dev/> | 打开就能写，不用安装；功能略少于桌面版（见下表） |
 
 ## iOS 端：怎么用
@@ -18,7 +18,7 @@
 iOS 端不是 App Store 应用，也不是让你自己「添加到主屏幕」。它是一份**配置描述文件（Web Clip）**：
 装上去之后，主屏长出一个独立的全屏图标，和 App 用起来一样。
 
-1. 用 **Safari** 打开 <https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>（GitHub 会先把文件存进「文件 → 下载」，点它同样进安装流程）
+1. 用 **Safari** 打开 <https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig>（站点给的 MIME 是安装用的，点一下直接弹安装；备用是本 Release 里的同名附件）
 2. 弹出「此网站正尝试下载一个配置描述文件」→ **允许**
 3. 打开 **设置**：顶部出现「已下载描述文件」；没看到就走 **通用 → VPN 与设备管理**
 4. 点它 → 右上角 **安装** → 输锁屏密码 → 再点一次 **安装**
