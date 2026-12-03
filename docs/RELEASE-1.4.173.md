@@ -18,8 +18,7 @@
 iOS 端不是 App Store 应用，也不是让你自己「添加到主屏幕」。它是一份**配置描述文件（Web Clip）**：
 装上去之后，主屏长出一个独立的全屏图标，和 App 用起来一样。
 
-1. 用 **Safari** 打开 <https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>
-   （网页版站点根目录也有一份：`https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig`，那边 MIME 是安装用的，点一下直接弹安装）
+1. 用 **Safari** 打开 <https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest/download/ZCL-Whiteboard.mobileconfig>（GitHub 会先把文件存进「文件 → 下载」，点它同样进安装流程）
 2. 弹出「此网站正尝试下载一个配置描述文件」→ **允许**
 3. 打开 **设置**：顶部出现「已下载描述文件」；没看到就走 **通用 → VPN 与设备管理**
 4. 点它 → 右上角 **安装** → 输锁屏密码 → 再点一次 **安装**
