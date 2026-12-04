@@ -14,6 +14,30 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  /* ══════ ⓪ 首屏兜底收尾（1.4.175）══════
+     pages.js 在 </head> 后面插了一个 `#wb-boot`（底色 + 一行「白板正在载入…」），
+     它比真 splash 早得多（真 splash 要等文档下到 286KB）。
+     这里只负责在真 splash 退场时把它删掉。
+     ⚠ 判定必须是「见过 splash 之后再消失」：本脚本插在 </body> 前，
+       执行时 splash 一定已经在 DOM 里；如果写成 `!sp 就收`，
+       某些加载顺序下会先收掉、留下一片没有提示的空白。 */
+  (function bootWatch() {
+    var seen = false, t0 = Date.now();
+    function done() {
+      html.classList.add("wb-ready");
+      var b = document.getElementById("wb-boot");
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    }
+    var timer = setInterval(function () {
+      var sp = document.getElementById("splash");
+      if (sp) seen = true;
+      var ready = (seen && !sp) || (sp && sp.classList.contains("sp-out")) || (Date.now() - t0 > 25000);
+      if (!ready) return;
+      clearInterval(timer);
+      setTimeout(done, 260);  /* 等 splash 的 200ms 淡出 */
+    }, 120);
+  })();
+
   /* 窄屏判据只此一处：CSS 里 ② 的媒体查询和这里必须逐字一致，
      否则 --wb-tb-h 会按「不是窄屏」量成 0，笔工具栏直接掉到屏幕外。
      1.4.173 加的第二条（手机横屏）就是为这条一致性服务的。 */
@@ -110,7 +134,13 @@
     wechat: function () { return !!(window.wechatBridge && window.wechatBridge.shareImage); },
     update: function () { return !!window.updBridge; },
     /* 计算器是 node 子进程（main.js 里 spawn，见规则 36），浏览器里根本起不来 */
-    calc: function () { return false; }
+    calc: function () { return false; },
+    /* 函数绘制器在桌面是**第二窗口**（main.js 开 BrowserWindow 载 plot.html），
+       浏览器没有第二窗口这回事 ⇒ 点开只会 toast「绘制器组件未就绪」。
+       1.4.175：按钮以前一直留着，点了没反应，用户反复点只能以为卡住了。
+       判据用 open() 而不是对象是否存在 —— 安卓那份 plotBridge 是 iframe 版，
+       同一份 wbweb.js 只在网页版跑，这里 false 即隐藏。 */
+    plot: function () { return !!(window.plotBridge && window.plotBridge.open); }
   };
 
   /* 每一项：能力为假时，把这些选择器 / 文本特征藏掉。
@@ -118,6 +148,9 @@
   var RULES = [
     { cap: "cloud", sels: ["#gal-cloud-btn"], label: /云端|云盘/ },
     { cap: "calc", sels: ["#calc-bar", "#calc-btn"], label: /^计算器/ },
+    /* 1.4.175：函数绘制器（#plot-bar + 设置里的「函数绘制器按钮」开关）
+       在浏览器里没有对应实现，一律藏掉，别留一个点了没反应的按钮 */
+    { cap: "plot", sels: ["#plot-bar", "#plot-btn"], label: /函数绘制器/ },
     { cap: "update", sels: [], label: /检查更新/ },
     { cap: "ocr", sels: [], label: /离线\s*OCR|识别引擎/ }
   ];
@@ -160,6 +193,21 @@
         if (!wantWx && /微信/.test(t)) hideEl(b, "export-wechat");
       });
     }
+
+    /* 设置面板里「计算器按钮」「函数绘制器按钮」两行：能力没了，开关留着只会让人
+       打开后满地找按钮。连同紧跟那一行说明一起藏（.row 与 .hint 是兄弟节点，
+       1.4.175 之前只藏了按钮本身，设置项一直露着）。 */
+    [["calc", "#set-calcbtn"], ["plot", "#set-plotbtn"]].forEach(function (pair) {
+      var ok = false;
+      try { ok = !!caps[pair[0]](); } catch (e) { ok = false; }
+      if (ok) return;
+      var inp = $(pair[1]);
+      if (!inp || !inp.closest) return;
+      var row = inp.closest(".row");
+      if (row) hideEl(row, pair[0] + "-switch");
+      var hint = row && row.nextElementSibling;
+      if (hint && hint.classList && hint.classList.contains("hint")) hideEl(hint, pair[0] + "-switch-hint");
+    });
   }
 
   /* 设置面板/导出弹窗都是点开才渲染内容 ⇒ 打开时再跑一遍 */

@@ -4703,7 +4703,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <!-- 1.4.74 激光笔/演示指针的独立覆盖层：画在主板上的话既会被 GPU 过渡层挡住，
          又会为每个光点触发整屏重绘（真实板单帧 250ms）。见 drawLaserOnce 注释。 -->
     <canvas id="laser-canvas"></canvas>
-    <div id="render-badge">Canvas 2D · GPU 光栅化</div>
+    <div id="render-badge">GPU 加速</div>
     <!-- 1.4.30 音量指示：默认不显示（两个监听都关时 visibility:hidden）。
          麦克风走 getUserMedia，系统输出走 getDisplayMedia(audio:'loopback')，
          后者抓的是【当前默认输出设备】，所以插耳机后自动跟随，不用手动选设备。 -->
@@ -4751,7 +4751,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       <button class="ltb-btn react" data-r="❤️" title="添加反应 ❤️"><span class="react-em" style="font-size:15px;line-height:1">❤️</span></button>
       <button class="ltb-btn react" data-r="👏" title="添加反应 👏"><span class="react-em" style="font-size:15px;line-height:1">👏</span></button>
       <button class="ltb-btn react" data-r="😂" title="添加反应 😂"><span class="react-em" style="font-size:15px;line-height:1">😂</span></button>
-      <button class="ltb-btn" id="ltb-sort" title="整理（官方按反应/颜色/字母排序）"><span class="fgi sm" aria-hidden="true">&#xE71C;</span></button>
+      <button class="ltb-btn" id="ltb-sort" title="整理（按最近使用 / 颜色 / 字母排序）"><span class="fgi sm" aria-hidden="true">&#xE71C;</span></button>
     </div>
     <div id="sort-menu">
       <div class="sm-item" data-sort="reaction"><span class="fgi" aria-hidden="true">&#xE8A1;</span>按反应排序</div>
@@ -4781,7 +4781,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <textarea id="text-edit"></textarea>
     <div id="note-colors" style="display:none;position:fixed;z-index:600"></div>
     <div id="text-fontbar">
-      <select id="text-font" title="字体（官方字体板）">
+      <select id="text-font" title="字体">
         <optgroup label="专业">
           <option value="Segoe UI" selected>Segoe UI（默认）</option>
           <option value="Arial">Arial</option>
@@ -4899,14 +4899,14 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 
   <!-- 模板选择（三级）：官方模板库（CmdLoadTemplates 对齐） -->
   <div class="pop" id="pop-templates">
-    <div style="font-size:11px;color:var(--g-t3);padding:2px 2px 6px">官方模板库（逆向自 Microsoft Whiteboard）</div>
+    <div style="font-size:11px;color:var(--g-t3);padding:2px 2px 6px">模板库</div>
     <div class="tpl-grid">
       <button class="tpl" data-t="swot"><b>SWOT 分析</b><br><span>优势/劣势/机会/威胁 四象限</span></button>
       <button class="tpl" data-t="planning"><b>项目规划</b><br><span>目标 / 风险 / 范围外</span></button>
       <button class="tpl" data-t="weekly"><b>周计划</b><br><span>周一 ~ 周日 日程表</span></button>
       <button class="tpl" data-t="agenda"><b>会议议程</b><br><span>主题 / 负责人 / 时间</span></button>
     </div>
-    <div class="tpl-sec">官方模板集（locs 文案键逆向：Agenda/Backlog/Goals/…）</div>
+    <div class="tpl-sec">更多模板</div>
     <div class="tpl-grid2">
       <button class="tpl-mini" data-t="backlog">待办 Backlog</button>
       <button class="tpl-mini" data-t="goals">目标 Goals</button>
@@ -5052,7 +5052,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div class="mi sep"></div>
     <!-- 把墨迹"变规整"这一类 -->
     <div class="mi" data-a="straighten">拉直墨迹<span class="k">Shift+S</span></div>
-    <div class="mi" data-a="beautify">美化手写（官方字形）</div>
+    <div class="mi" data-a="beautify">美化手写</div>
     <div class="mi" data-a="inktext" id="mi-inktext">整段手写转文字</div>
     <div class="mi" data-a="shape">转换为形状<span class="k">Alt+B</span></div>
     <div class="mi sep"></div>
@@ -5165,17 +5165,17 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       <datalist id="exp-res-marks"><option value="4000"></option><option value="8000"></option><option value="12000"></option><option value="16000"></option><option value="18000"></option><option value="20000"></option></datalist>
     </div>
     <div class="row"><label>数值</label><input type="number" id="exp-res-num" value="8000" min="0" max="20000" step="100" style="width:110px"></div>
-    <div class="hint">分辨率 = 导出图像的长边像素，0 = 原始比例。超过浏览器画布上限（单边 16384 / 总像素 2 亿）会自动收敛并提示实际像素。</div>
+    <div class="hint">数值是导出图片长边的像素，0 = 按原始比例。设得太大时会自动降到画得出来的最大值，并提示实际用了多少。</div>
     <div class="row"><label>裁切</label>
       <button class="ghost-btn" id="exp-auto" style="flex:1">自动裁切</button>
       <button class="ghost-btn" id="exp-manual" style="flex:1">手动裁切</button>
       <button class="ghost-btn" id="exp-reset-crop" style="flex:1">重置</button>
     </div>
     <div class="hint" id="exp-crop-hint">默认不裁切，导出完整画布；裁切范围与分辨率同时生效。</div>
-    <div class="hint">「分享到微信」不落盘：图片进系统剪贴板 + 微信切到前台，在聊天框 Ctrl+V 发送（仅 PNG）。</div>
+    <div class="hint">「分享到微信」不会生成文件：图片直接放进剪贴板、微信切到前台，在聊天框按 Ctrl+V 发送（仅 PNG）。</div>
     <div class="actions">
       <button class="ghost-btn" data-close="1">取消</button>
-      <button class="ghost-btn" id="exp-wechat" title="PNG 直接进剪贴板 + 切到微信，不保存本地文件">分享到微信</button>
+      <button class="ghost-btn" id="exp-wechat" title="PNG 直接放进剪贴板，不保存文件">分享到微信</button>
       <button class="flat-btn" id="exp-go">导出</button>
     </div>
   </div>
@@ -5260,7 +5260,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <div class="modal-bg" id="modal-link">
   <div class="modal" style="width:360px">
     <h3>添加链接</h3>
-    <div style="font-size:12px;color:var(--g-t2);margin:8px 0">选中对象将附上该链接，点击链接角标可打开（官方 Web 对象行为）</div>
+    <div style="font-size:12px;color:var(--g-t2);margin:8px 0">选中的内容会附上这个链接，点角标就能打开</div>
     <input id="link-url" type="text" placeholder="https://" style="width:100%;padding:7px 9px;border:1px solid var(--g-ctl-line);border-radius:12px;box-sizing:border-box;background:var(--g-w1);color:var(--g-text)" />
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="link-close" class="ghost-btn">取消</button>
@@ -5274,7 +5274,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div class="sr-head"><svg class="ico" viewBox="0 0 2048 2048"><path d="M2048 1408H0V1536H2048V1408ZM2048 384H0V512H2048V384ZM2048 897H0V1024H2048V897Z"/></svg>设置<button class="sr-x" id="sr-close" title="关闭设置（Esc）" aria-label="关闭设置">✕</button></div>
     <!-- ⓪ 外观：两套液态玻璃配色（1.4.127）。放在最前 —— 它换的是"整块皮"，
          排在一堆功能项后面会被当成又一个功能开关。 -->
-    <div class="sr-title">外观<span class="sr-hk-hint">（液态玻璃 · 两套配色）</span></div>
+    <div class="sr-title">外观<span class="sr-hk-hint">（亮色 / 暗色）</span></div>
     <div class="sr-section">
       <div class="sr-item sr-theme-row">
         <div class="sr-label">主题</div>
@@ -5293,7 +5293,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
           <button type="button" class="galbg-img-btn" id="galbg-img-def">恢复默认</button>
           <span class="galbg-img-name" id="galbg-img-name"></span>
         </div>
-        <div class="galbg-tip">只换画廊的底色，纸张与墨迹不变。最后一个彩环可挑任意颜色；图片会自动压一层薄纱，保证卡片与文字看得清。</div>
+        <div class="galbg-tip">只换画廊的底色，纸张与墨迹不变。最后一个彩环可挑任意颜色；图片会自动盖一层淡淡的蒙层，保证卡片与文字看得清。</div>
       </div>
       <div class="sr-item sr-hint">亮色＝白底 + 蓝，暗色＝夜底 + 香槟金，默认暗色。只换界面，纸张与墨迹颜色不变。</div>
     </div>
@@ -5311,34 +5311,34 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <div class="sr-title">书写</div>
     <div class="sr-section">
       <div class="sr-item" data-sr="toggle" data-srkey="pressure"><div class="sr-label">压感书写<span class="sr-hk-hint">（关＝粗细固定）</span></div><div class="sr-toggle on" id="sr-pres2"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="inkpred"><div class="sr-label">墨迹预测<span class="sr-hk-hint">（低延迟预判笔迹）</span></div><div class="sr-toggle on" id="sr-inkpred"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="feel"><div class="sr-label">笔迹柔和<span class="sr-hk-hint">（更均匀规整，接近官方）</span></div><div class="sr-toggle" id="sr-feel"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="inkpred"><div class="sr-label">墨迹预测<span class="sr-hk-hint">（笔迹更快出来，像真笔）</span></div><div class="sr-toggle on" id="sr-inkpred"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="feel"><div class="sr-label">笔迹柔和<span class="sr-hk-hint">（线条粗细更均匀）</span></div><div class="sr-toggle" id="sr-feel"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="taper"><div class="sr-label">笔迹末端淡出</div><div class="sr-toggle on" id="sr-taper"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="lowlat"><div class="sr-label">低延迟画布<span class="sr-hk-hint">（少等一帧，书写更跟手）</span></div><div class="sr-toggle" id="sr-lowlat"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="inktrail"><div class="sr-label">系统湿墨层<span class="sr-hk-hint">（合成器补最后一小段，画不出起收笔的尖）</span></div><div class="sr-toggle" id="sr-inktrail"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="lowlat"><div class="sr-label">低延迟画布<span class="sr-hk-hint">（更跟手；快拖可能轻微撕裂）</span></div><div class="sr-toggle" id="sr-lowlat"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="inktrail"><div class="sr-label">系统湿墨层<span class="sr-hk-hint">（笔迹出现更快，起笔收笔会略钝）</span></div><div class="sr-toggle" id="sr-inktrail"></div></div>
     </div>
 
     <!-- ③ 笔与触控：硬件行为（含橡皮与手掌），不是"操作"也不是"快捷键" -->
     <div class="sr-title">笔与触控</div>
     <div class="sr-section">
-      <div class="sr-item" data-sr="toggle" data-srkey="palmreject"><div class="sr-label">笔写字时忽略手指<span class="sr-hk-hint">（掌拒，防手掌压屏画线）</span></div><div class="sr-toggle on" id="sr-palmreject"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="palmerase"><div class="sr-label">手掌擦除<span class="sr-hk-hint">（手掌/拳头压屏即擦，无需切换工具；仅触控屏有效）</span></div><div class="sr-toggle on" id="sr-palmerase"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="palmreject"><div class="sr-label">笔写字时忽略手指<span class="sr-hk-hint">（笔在写时手掌压到也不留线）</span></div><div class="sr-toggle on" id="sr-palmreject"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="palmerase"><div class="sr-label">手掌擦除<span class="sr-hk-hint">（手掌压屏即擦，无需切工具；限触控屏）</span></div><div class="sr-toggle on" id="sr-palmerase"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="penpreview"><div class="sr-label">笔悬停时显示笔尖位置与粗细</div><div class="sr-toggle on" id="sr-penpreview"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="penbtn"><div class="sr-label">笔上按钮 = 临时橡皮<span class="sr-hk-hint">（按住擦，松开还原）</span></div><div class="sr-toggle on" id="sr-penbtn"></div></div>
       <div class="sr-item" data-sr="protimg"><span id="sr-protimg-label">图片保护：开</span><span class="sr-hk-hint">（橡皮只擦线条，不擦图片）</span></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="longpress"><div class="sr-label">长按画布 0.6 秒弹出右键菜单<span class="sr-hk-hint">（关＝长按不弹菜单）</span></div><div class="sr-toggle on" id="sr-longpress"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="longpress"><div class="sr-label">长按画布弹出右键菜单<span class="sr-hk-hint">（关＝长按不弹）</span></div><div class="sr-toggle on" id="sr-longpress"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="penquiet"><div class="sr-label">书写时工具栏变淡</div><div class="sr-toggle on" id="sr-penquiet"></div></div>
     </div>
 
     <!-- ④ 显示与性能：看着像什么、跑得动跑不动 -->
     <div class="sr-title">显示与性能</div>
     <div class="sr-section">
-      <div class="sr-item sr-hint" id="sr-engine-label">渲染引擎：Canvas 2D（Skia GPU 光栅化）</div>
-      <div class="sr-item" data-sr="toggle" data-srkey="glx"><div class="sr-label">缩放时用 GPU 过渡层<span class="sr-hk-hint">（过渡期不糊；关＝拉伸旧位图）</span></div><div class="sr-toggle on" id="sr-glx"></div></div>
+      <div class="sr-item sr-hint" id="sr-engine-label">图形加速：已启用</div>
+      <div class="sr-item" data-sr="toggle" data-srkey="glx"><div class="sr-label">缩放时保持清晰<span class="sr-hk-hint">（关掉放大时会变糊）</span></div><div class="sr-toggle on" id="sr-glx"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="zoomine"><div class="sr-label">画布滚轮缩放惯性</div><div class="sr-toggle on" id="sr-zoomine"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="svgmask"><div class="sr-label">SVG 图片保留原 mask 裁剪<span class="sr-hk-hint">（开＝与浏览器一致；关＝整图显示）</span></div><div class="sr-toggle on" id="sr-svgmask"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="svgmask"><div class="sr-label">SVG 图片保留镂空区域<span class="sr-hk-hint">（关＝整张铺满）</span></div><div class="sr-toggle on" id="sr-svgmask"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="uianim"><div class="sr-label">界面过渡动画</div><div class="sr-toggle on" id="sr-uianim"></div></div>
-      <div class="sr-item" data-sr="toggle" data-srkey="motion"><div class="sr-label">精致动效<span class="sr-hk-hint">（缓动更柔、入场分层错峰；关＝普通动效）</span></div><div class="sr-toggle on" id="sr-motion"></div></div>
+      <div class="sr-item" data-sr="toggle" data-srkey="motion"><div class="sr-label">精致动效<span class="sr-hk-hint">（界面动效更细腻；关掉更轻快）</span></div><div class="sr-toggle on" id="sr-motion"></div></div>
       <div class="sr-item" data-sr="tbpos">工具栏位置：底部</div>
     </div>
 
@@ -5360,7 +5360,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <!-- ⑦ 文件：进出的两个口 -->
     <div class="sr-title">文件</div>
     <div class="sr-section">
-      <div class="sr-item" data-sr="open">打开文件…<span class="sr-hk-hint">（官方白板 / 图片 / SVG，插入当前板）</span></div>
+      <div class="sr-item" data-sr="open">打开文件…<span class="sr-hk-hint">（白板文件 / 图片 / SVG，插入当前板）</span></div>
       <div class="sr-item" data-sr="export">导出…</div>
     </div>
 
@@ -5370,14 +5370,14 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       <!-- 默认关：开麦属于隐私动作，必须由用户主动打开。开启后角标立即出现，关掉立即释放设备。 -->
       <div class="sr-item" data-sr="toggle" data-srkey="micmeter"><div class="sr-label">麦克风输入电平<span class="sr-hk-hint">（含耳机麦克风）</span></div><div class="sr-toggle" id="sr-micmeter"></div></div>
       <div class="sr-item" data-sr="toggle" data-srkey="sysmeter"><div class="sr-label">系统声音电平<span class="sr-hk-hint">（扬声器 / 耳机正在播放的声音）</span></div><div class="sr-toggle" id="sr-sysmeter"></div></div>
-      <div class="sr-item sr-hint">系统声音只读电平，不录制、不保存画面；插拔耳机后会自动跟随新的默认输出设备。</div>
+      <div class="sr-item sr-hint">系统声音只显示音量大小，不录音、不保存；插拔耳机会自动切到正在用的耳机或音箱。</div>
     </div>
 
     <!-- ⑨ 快捷键 -->
     <div class="sr-title">快捷键<span class="sr-hk-hint">（点任意一行 → 按下新组合键）</span></div>
     <div class="sr-section">
       <input id="hk-search" placeholder="搜索功能（撤销 / 橡皮 / 缩放 …）" spellcheck="false">
-      <div class="hk-legend"><b>长按</b>工具类快捷键可以开长按：按住它临时切到该工具，松手回到原来那个工具。</div>
+      <div class="hk-legend"><b>长按</b>工具类快捷键可以开启「长按」：按住暂时切到该工具，松手回到原来的工具。</div>
       <div id="hk-list"></div>
       <div id="hk-empty">没有匹配的功能</div>
       <div class="sr-item" data-sr="hotkey-reset-all"><div class="sr-label" style="font-size:12.5px">全部恢复默认</div><span class="sr-hk-hint">↺</span></div>
@@ -5397,7 +5397,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 
     <!-- 1.4.129：这一段原来在 #modal-gsets（齿轮弹的独立模态）。现在并进设置栏 ——
          设置只有一个入口，画廊页与白板页看到的是同一份内容，不再"两处设置"。 -->
-    <div class="sr-title">备份与导入<span class="sr-hk-hint">（本机文件夹 · 不经过网络）</span></div>
+    <div class="sr-title">备份与导入<span class="sr-hk-hint">（存到电脑上的文件夹，不上传）</span></div>
     <div class="sr-section sr-backup">
       <div class="sr-desc">
         把所有白板自动备份到一个文件夹：<b>每块白板一个文件</b>，保存最新版本。<br>
@@ -5405,7 +5405,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <b>跨设备同步</b>不走这里 —— 用顶栏头像（或画廊右上角云图标）接自己的网盘：123 云盘或任意 WebDAV。
       </div>
       <div class="sr-field"><label>文件夹</label>
-        <input id="bk-dir" readonly placeholder="未设置（不会额外备份，数据仍在本机）">
+        <input id="bk-dir" readonly placeholder="未设置（白板只保存在这台电脑上）">
       </div>
       <div class="sr-btns">
         <button class="flat-btn" id="bk-pick">选择文件夹</button>
@@ -5448,7 +5448,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <p class="ms-sub">选择一个网盘来备份和同步你的白板。登录在网盘自己的页面上完成，本软件不接触你的密码。</p>
         <div class="ms-chans" id="cl-chan-list"></div>
         <p class="ms-msg" id="cl-msg"></p>
-        <p class="ms-note">只备份「ZCL-Whiteboard-Backup」这一个目录里的白板文件，不会碰你网盘里别的东西。</p>
+        <p class="ms-note">只备份「ZCL-Whiteboard-Backup」这一个文件夹里的白板，不会碰你网盘里别的东西。</p>
       </div>
 
       <!-- ② 确认 -->
@@ -5459,7 +5459,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <p class="ms-sub" id="cl-go-desc">将打开 123 云盘官方页面。登录成功后自动接上，不用复制任何密码。</p>
         <button class="ms-btn wide" id="cl-login">继续</button>
         <p class="ms-msg" id="cl-msg-go"></p>
-        <p class="ms-note">点「继续」会新开一个窗口，你在那里正常登录即可。登录状态存在本机的独立会话里，下次打开还是登录状态；授权令牌用 Windows 凭据加密保存，只有这台电脑的这个用户能解开。</p>
+        <p class="ms-note">点「继续」会打开一个登录窗口，你在那里正常登录即可。登录状态会被记住，下次打开不用再登；登录信息会加密保存，只有这台电脑上的你能用。</p>
       </div>
 
       <!-- ③ WebDAV -->
@@ -5482,7 +5482,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         </div>
         <p class="ms-msg" id="cl-msg-dav"></p>
         <div class="ms-free">
-          <p class="ms-free-h">免费、注册即用、不需要信用卡也不用申请开发者，填地址 + 账号 + 应用密码：</p>
+          <p class="ms-free-h">免费、注册就能用，不用信用卡，也不用申请开发者账号，填地址 + 账号 + 应用密码：</p>
           <div class="ms-free-r"><span class="ms-free-n">InfiniCLOUD</span><span class="ms-free-u">https://你的ID.infini-cloud.net/dav/</span></div>
           <div class="ms-free-r"><span class="ms-free-n"></span><span>免费 25GB · 日本 · 不限流量（My Page → 外部アプリ接続 取应用密码）</span></div>
           <div class="ms-free-r"><span class="ms-free-n">Koofr</span><span class="ms-free-u">https://app.koofr.net/dav/Koofr</span></div>
@@ -5518,12 +5518,12 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
           <select id="cl-weekday" style="flex:0 0 80px;display:none"></select>
         </div>
       </div>
-      <p class="ms-note" id="cl-freq-hint" style="margin-top:-6px">按「每块板最后修改时间」做增量：只推变过的那几块，没变的一律跳过。选「关闭软件时」则在退出前自动做一次同样的增量备份（最多等 9 秒，超时也会正常退出）。</p>
+      <p class="ms-note" id="cl-freq-hint" style="margin-top:-6px">只上传改动过的白板，没改的跳过。选「关闭软件时」，退出前会自动备份一次（最多等 9 秒，超时也照常退出）。</p>
       <!-- 1.4.125：会话保活的开关。只在"要长期挂着但又不常备份"时才有意义，
            所以放在频率下面，与其说是一个功能，不如说是对"备份频率=关闭"的补丁。 -->
       <label class="ms-keep" id="cl-keep-row">
         <input type="checkbox" id="cl-keep" checked>
-        <span>保持登录（空闲时每 8 小时静默续期一次）</span>
+        <span>保持登录（长时间不用也会自动续上）</span>
       </label>
       <div class="ms-field" style="margin-top:16px"><label>授权</label>
         <div class="ms-exp" id="cl-token-exp">—</div>
@@ -5543,6 +5543,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <button class="ms-link" id="cl-relogin">重新授权</button>
         <button class="ms-link danger" id="cl-logout">退出登录</button>
       </div>
+      <p class="ms-msg info" id="cl-listat"></p>
       <p class="ms-msg info" id="cl-status2"></p>
     </div>
 
@@ -5648,7 +5649,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <div class="modal-bg" id="modal-imgfix">
   <div class="modal" style="width:900px">
     <h3>图片清晰化</h3>
-    <div id="ifx-meta" class="ifx-meta">选中图片后调参数，右边实时是处理效果。全程本地像素运算，图不上传。</div>
+    <div id="ifx-meta" class="ifx-meta">选中图片后调参数，右边实时显示效果。全程在这台电脑上处理，图片不会上传。</div>
     <div class="ifx-grid">
       <div class="ifx-pane"><div class="ifx-cap">原图</div><canvas id="ifx-a" class="ifx-cv"></canvas></div>
       <div class="ifx-pane"><div class="ifx-cap">处理后</div><canvas id="ifx-b" class="ifx-cv"></canvas></div>
@@ -5709,12 +5710,12 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
   <div class="modal">
     <h3>设置</h3>
     <div class="row"><label>背景网格</label>
-      <select id="set-grid"><option value="none">无（Plain）</option><option value="dot">点状（Dot 44）</option><option value="dot16">小点（Dot 16）</option><option value="grid">方格（Square 16）</option><option value="graph">坐标纸（Graph 13.5）</option><option value="wide">宽横线（WideRule 44）</option><option value="wide36">宽格（36）</option><option value="diamond">斜格（SlantedCubic）</option><option value="triangle">三角（Triangular）</option></select>
+      <select id="set-grid"><option value="none">无</option><option value="dot">点状</option><option value="dot16">小点</option><option value="grid">方格</option><option value="graph">坐标纸</option><option value="wide">宽横线</option><option value="wide36">宽格</option><option value="diamond">斜格</option><option value="triangle">三角</option></select>
     </div>
     <div class="row"><label>画布背景</label>
       <input type="color" id="set-bgcolor" value="#ffffff" style="flex:0 0 44px;height:32px;padding:2px;border:1px solid var(--line);border-radius:6px">
     </div>
-    <div class="hint">设置保存在本地浏览器，不联网。</div>
+    <div class="hint">这些设置只保存在这台电脑上，不会上传。</div>
     <div class="row"><label>设为默认背景</label><button class="ghost-btn" id="set-defbg" style="flex:1">设为全局默认</button></div>
     <div class="hint">默认背景：新建白板、未单独设置背景的旧白板自动加载全局默认；单块白板自定义背景优先级更高。</div>
     <div class="row"><label>图片保护</label>
@@ -5726,11 +5727,11 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     </div>
     <div class="hint" id="penpan-hint">检测中…</div>
     <div class="row"><label>重新检测数位板</label><button class="ghost-btn" id="set-penpan-redetect" style="flex:1">立即检测</button></div>
-    <div class="hint">按 HID 规范识别（Usage Page 0x0D 的 Digitizer/Pen），与品牌无关，Wacom / Huion / XP-Pen / GAOMON 等都支持。若你的数位板工作在“鼠标模式”（驱动不产生笔事件），系统无法区分笔与鼠标，此时请关闭本开关。</div>
+    <div class="hint">常见品牌的数位板（Wacom / Huion / XP-Pen / GAOMON 等）插上就能认出来，不用选型号。如果你的数位板设在“鼠标模式”（驱动不发笔信号），电脑分不出笔和鼠标，这时请关掉它。</div>
     <div class="row"><label>低延迟画布</label>
       <label class="switch"><input type="checkbox" id="set-lowlatency"><span class="sw-knob"></span></label>
     </div>
-    <div class="hint">开：画布不等合成器排队，笔尖到上屏少约一帧，书写/擦除更跟手。代价是画布可能比选区虚线框、浮动工具栏早一帧呈现，个别显卡快速平移时略有撕裂。默认关；切换立即生效。</div>
+    <div class="hint">开：笔尖到屏幕更快一点，书写和擦除更跟手。代价是快速平移时画面偶尔会轻微撕裂。默认关闭，切换立即生效。</div>
     <div class="row"><label>计算器按钮</label>
       <label class="switch"><input type="checkbox" id="set-calcbtn"><span class="sw-knob"></span></label>
     </div>
@@ -5747,7 +5748,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <div class="modal-bg" id="modal-a11y">
   <div class="modal" style="width:440px">
     <h3>辅助功能检查器</h3>
-    <div style="font-size:12px;color:var(--g-t2);margin:6px 0">检查当前白板的可访问性问题（官方 locsA11YChkr 对齐）：缺少替代文本、空内容对象等。</div>
+    <div style="font-size:12px;color:var(--g-t2);margin:6px 0">检查这块白板有没有辅助功能问题：图片缺少说明文字、内容空白等。</div>
     <div id="a11y-list" style="max-height:320px;overflow-y:auto;border:1px solid var(--g-edge);border-radius:12px;padding:8px;font-size:12px;background:var(--g-w1);color:var(--g-text)"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="a11y-close" class="ghost-btn">关闭</button>
@@ -5776,9 +5777,9 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 新建白板：画廊页点「＋」新建；返回画廊：编辑页左上角 ← 按钮。
       <br><br><b>3. 墨迹书写（笔 / 荧光笔 / 压感 / 预测 / 末端淡出 / 平滑）</b><br>
       · 点击底部「笔」弹出二级面板，可连续切换笔、荧光笔、橡皮、套索、标尺、形状笔，面板不会自动收起。<br>
-      · 二级面板按官方截图 1:1 复刻：左缘墨色竖条、4 档笔宽指示圈（黑点 18/14/10/6px）、4×4 色盘（40px 圆点，行距 84px），
-        彩虹笔 / 银河笔是两个彩色颗粒特效球（第 1 行末 / 第 2 行末），选中项外扩一圈浅灰环。<br>
-      · 面板整体尺寸（1.4.12）：按用户反馈等比缩到官方基准的 78%（约 463×317），内部比例不变，只是不再比官方"大一号"。<br>
+      · 二级面板照着官方版式做：左缘一条墨色竖条、4 档笔宽圆点、4×4 色盘，
+        彩虹笔 / 银河笔是两个彩色颗粒球，选中的那一项外面多一圈浅灰环。<br>
+      · 面板尺寸按用户反馈缩小过一档，不再比官方"大一号"，内部比例没变。<br>
       · 笔宽：4 个档位点可直接点选，下方滑条可 1.0~9.0mm 连续微调；档位点会跟随当前粗细高亮。<br>
       · 压感书写：数位笔下笔越重笔迹越粗（默认开启，可在设置关闭，关闭后为固定粗细）。<br>
       · 墨迹预测：书写时按轨迹预判外推，降低书写延迟感；转弯与起收笔处不外推，不会"甩尾"。<br>
@@ -5817,8 +5818,8 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 计时器：插入菜单 →「计时器」，可拖动移位，启动/暂停/重置，参数随白板保存。
       <br><br><b>8. 背景设置 / 全局默认背景</b><br>
       · 设置 →「设置」可切换网格类型与画布背景色。<br>
-      · 低延迟画布（1.4.23，设置 →「设置」或 ⚙ 设置栏）：打开后画布不再等合成器排队，笔尖到上屏少约一帧，
-        书写/擦除更跟手；代价是画布可能比选区虚线框、浮动工具栏早一帧呈现，个别显卡快速平移时略有撕裂，默认关闭，可随时来回切。<br>
+      · 低延迟画布（设置 →「设置」或 ⚙ 设置栏）：打开后笔尖到屏幕更快一点，
+        书写和擦除更跟手；代价是快速平移时画面偶尔会轻微撕裂。默认关闭，可随时来回切。<br>
       · 「设为全局默认」：之后新建白板、未单独设背景的旧白板自动加载；单板自定义背景优先。<br>
       · 高倍率放大时网格保持完整，不会丢线断线。
       <br><br><b>9. SVG 导入</b><br>
@@ -5831,8 +5832,8 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         解析不出内容 / 内容为空的文件<b>不会建空板</b>，状态栏会点名是哪个文件、为什么失败。导入的板打开时自动对准内容。<br>
       <br><br><b>10. SVG 导出</b><br>
       · 设置 →「导出」：格式选 PNG / SVG。<br>
-      · 分辨率：0~20000 无级调节（标记 4000/8000/12000/16000/18000/20000），0 为原始比例；数字框双向联动，异常值自动兜底。超过浏览器画布上限时自动收敛并提示实际像素（单边 ≤16384、总像素 ≤2 亿，再大画不出像素，会导出成全透明图）。<br>
-      · 包围盒口径（1.4.28）：只按<b>真正看得见</b>的内容算——被橡皮整条擦空的笔画、透明度 0、空文本框、只剩空壳的组都不计入；文本按实测字形宽高；边界对齐整像素，四周固定只留 2px（防抗锯齿被切）。不再出现"内容缩在角落、四周一大片空白"。<br>
+      · 分辨率：0~20000 无级调节（标记 4000/8000/12000/16000/18000/20000），0 为原始比例；数字框与滑条双向联动，输错了会自动修正。设得超过能画出来的上限时，会自动降到最大可用值，并告诉你是多少。<br>
+      · 包围盒口径（1.4.28）：只按<b>真正看得见</b>的内容算——被橡皮整条擦空的笔画、透明度 0、空文本框、只剩空壳的组都不计入；文本按实测字形宽高；四周固定留 2px 余量，边缘不会被切掉。不再出现"内容缩在角落、四周一大片空白"。<br>
       · 自动裁切：按上面的口径自动计算内容包围盒。<br>
       · 手动裁切：8 控制点裁切框（四角+四边中点），可整体移动、拖点调整、预览、重置；裁切与分辨率同时生效。<br>
       · 墨迹可回环：导出的手写墨迹再次导入仍是<b>可编辑墨迹</b>——逐点压感、基础笔宽、锥化与特效原样保留，不会变粗也不会丢压感（SVG 内额外写入私有载荷 data-wb-ink）。
@@ -5844,10 +5845,10 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 窗口关闭复用系统标题栏按钮；画廊右上角菜单已修复。<br>
       · 单块白板管理（1.4.12）：卡片右下角<b>三个点</b>（或卡片上右键）弹出菜单 —— 打开、<b>重命名</b>、导出 PNG / SVG、<b>删除</b>。
         重命名用的是应用内弹窗（回车确定、Esc 取消）；删除会二次确认（注意：删除是删应用里的白板，<b>不会</b>删备份文件夹里的那份）。
-      <br><br><b>12. 本地备份（本机文件夹；备份，不是存储）</b><br>
-      · <b>这一章只讲本机文件夹</b>，不联网。跨设备同步请用第 20 章的云端备份。<br>
-      · 入口：画廊右上角 <b>⚙ 设置 → 白板备份</b>，点「选择文件夹」指定位置；实际写入该文件夹下的 <b>ZCL-Whiteboard-Backup</b> 子目录。<br>
-      · 结构：每块白板一个 json 文件 + manifest.json 索引 + README.txt；每份都是<b>自包含</b>的（图片按原文存进去），不依赖本机数据库。<br>
+      <br><br><b>12. 本地备份（存到电脑上的文件夹；备份，不是存储）</b><br>
+      · <b>这一章只讲电脑上的文件夹</b>，不联网。跨设备同步请用第 20 章的云端备份。<br>
+      · 入口：画廊右上角 <b>⚙ 设置 → 白板备份</b>，点「选择文件夹」指定位置；实际写入该文件夹下的 <b>ZCL-Whiteboard-Backup</b> 子文件夹。<br>
+      · 结构：每块白板一个 json 文件 + manifest.json 索引 + README.txt；每份都是<b>自包含</b>的（图片按原文存进去），换台电脑也能直接读。<br>
       · 保存后自动备份（合并 2.5 秒、节流 60 秒），也可随时点「立即备份」。<br>
       · <b>删白板不会删备份</b>；关掉自动备份、点「关闭备份」也不删任何文件。<br>
       · 重装 / 换电脑后，再选同一个文件夹点「从备份恢复」，会把本地缺的白板全部导回来（<b>包括已经删掉的</b>）；同名同 ID 的不会被覆盖，反复点也安全。<br>
@@ -5855,7 +5856,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · 压感书写 / 墨迹预测 / 笔迹末端淡出 / 画布滚轮缩放惯性 / 界面过渡动画，默认全部开启，关闭后对应功能立即停用；设置自动保存。
       <br><br><b>14. 快捷键</b><br>
       · Ctrl+Z 撤销 / Ctrl+Y 重做 / Ctrl+C 复制选中 / Ctrl+X 剪切 / Ctrl+V 粘贴 / Ctrl+D 复制到旁边 / Ctrl+S 保存 / Ctrl+O 打开<br>
-      · Delete 删除选中 / Esc 取消选中 / 空格 临时抓手 / Alt+W 笔 / Alt+1/2/3 官方三色笔 / Alt+B 转换为形状 / Ctrl+T 墨迹转表格<br>
+      · Delete 删除选中 / Esc 取消选中 / 空格 临时抓手 / Alt+W 笔 / Alt+1/2/3 黑/红/蓝三色笔 / Alt+B 转换为形状 / Ctrl+T 墨迹转表格<br>
       · Alt+A 单箭头 / Alt+Shift+A 双箭头<br>
       · 按住 E（键位可在设置 →「快捷键」里改）= 临时橡皮，松开还原原工具<br>
       · <b>全部快捷键都可编辑</b>（1.4.102）：设置 →「快捷键」，点一行 → 按新组合键；↺ 恢复默认，✕ 清除，
@@ -5878,20 +5879,20 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · <b>复制为图片</b>：三个入口 —— ①选中后浮动栏里的「图片」图标；②右键「复制为图片」；③「⋯ → 复制为图片」。<br>
       · <b>旋转对象</b>：选中后，选区<b>上沿中点的圆形手柄</b>拖动即可任意角度旋转；浮动栏现在会自动抬高，
         不再盖住这个手柄（以前两者重叠，导致旋转点不到）。右键「旋转 90°」可按直角旋转。<br>
-      · <b>滚轮缩放更顺</b>：连续滚动时画面由显卡直接缩放（不再每帧重画），停手瞬间恢复清晰；
+      · <b>滚轮缩放更顺</b>：连续滚动时画面由显卡直接缩放，不再一帧帧重画，停手瞬间恢复清晰；
         设置里可关掉「画布滚轮缩放惯性」。<br>
       <br><br><b>17. 动效档位：精致 / 普通（1.4.29）</b><br>
       · 设置 →「高级书写与交互设置」→ <b>精致动效</b>。默认开启。<br>
       · <b>精致档</b>：面板、菜单、对话框的入场时长拉长到 200～560ms，缓动换成更长的收尾曲线并带极轻微过冲；
         缩放幅度从 .94 收到 .97（幅度越小越像"浮上来"，不是"弹出来"）；设置栏由"瞬间显隐"改成从右侧<b>滑出/滑回</b>；
-        设置项与画廊卡片按序号<b>错峰</b>出现；首屏缩略图从模糊渐显；开关滑块与选区手柄走弹性曲线；选中时选区外圈有一圈极淡的蓝色扩散。<br>
-      · <b>普通档</b>：完全保留 1.4.28 的原有动画（167/250ms、Fluent Standard、无错峰），适合低配机器或喜欢"零拖沓"手感。<br>
-      · <b>切换即时生效</b>：只改根元素上的时序变量，点完开关当场就换档，不需要重开白板；正在播放的那一条动画也不会被打断。<br>
+        设置项与画廊卡片按序号<b>依次</b>出现；画廊缩略图从模糊慢慢变清晰；开关滑块与选区手柄走弹性曲线；选中时选区外圈有一圈极淡的蓝色扩散。<br>
+      · <b>普通档</b>：保留原来的动画节奏（更短更快、不分批出场），适合低配机器或喜欢"零拖沓"手感。<br>
+      · <b>切换即时生效</b>：点完开关当场就换档，不需要重开白板；正在播放的那一条动画也不会被打断。<br>
       · 两档都受「界面过渡动画」总开关约束：关掉那一项，两档都会变成无动画。若系统开启了"减少动画"
         （Windows 设置 → 辅助功能 → 视觉效果 → 动画效果），本软件也会自动跟随降级。<br>
       <br><br><b>18. 音量指示、笔与触控、命令面板（1.4.30）</b><br>
       · <b>音量指示</b>：设置 →「音量监听」。打开后画布左上角出现两条电平 —— 麦克风（绿）与系统声音（蓝）。
-        系统声音读的是<b>当前默认输出设备</b>，插耳机、换扬声器会自动跟随（WASAPI 回环就是这么工作的）；
+        系统声音取的是<b>当前正在用的输出设备</b>，插耳机、换扬声器会自动跟随；
         它只读电平，<b>不录音、不保存画面</b>。麦克风开启期间 Windows 会显示"正在使用麦克风"，关掉开关立即释放。<br>
       · <b>笔与触控</b>（设置里四项，默认全开）：<br>
         &nbsp;&nbsp;· <b>掌拒</b>：笔正在写的时候，手指/手掌压到画布上会被忽略，不会多画出一条线；<br>
@@ -5911,29 +5912,30 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       · <b>三条通道自动选，你不用管</b>：同一个 Wi-Fi 走局域网直连（最快，内容不出公网）；
         不同网络走加密的点对点直连；点对点打不通（对称 NAT、封 UDP）时自动转<b>中继</b>，
         延迟从几十毫秒变成 100~300 毫秒，但不会连不上。<br>
-      · <b>信令只负责牵线</b>：交换连接信息会经过 Cloudflare 与公共 MQTT 两条公网通道（谁通走谁），
+      · <b>信令只负责牵线</b>：交换连接信息会经过两条公共通道（哪条通走哪条），
         它们只转发"怎么连"，白板内容走两端之间，服务器上不留副本。<br>
       · <b>同步内容</b>：新增、移动、擦除、改色、改字都实时同步；参与者的光标与视角在「协作」面板里能看到，
         可以让视角跟着某个人走。<br>
       · <b>撤销只撤自己做的</b>：协作期间撤销走跨端栈，不会把别人刚画的一起退掉。
         协作刚开始会自动在本地留一份「协作前」快照，事后可回退。<br>
-      · <b>断开不影响内容</b>：任一方退出或掉线，两端各自保留本机副本，不会丢。<br>
-      · <b>限制</b>：<b>图片不同步</b>。图片存在各自本机的图片库里，跨机器没有对应文件，传过去只会是空框。
+      · <b>断开不影响内容</b>：任一方退出或掉线，两端各自留着一份，不会丢。<br>
+      · <b>限制</b>：<b>图片不同步</b>。图片存在各自的设备里，跨机器没有对应文件，传过去只会是空框。
         要共享图片请改用云盘备份（第 20 章），或者在网页版里把图片插进同一块云端的板。
       <br><br><b>20. 云端备份（接自己的网盘，三端互通）</b><br>
       · <b>入口</b>：画板页右上角<b>头像</b>，或画廊右上角<b>云图标</b>。<br>
       · <b>两种接法</b>：<br>
-        &nbsp;&nbsp;· <b>123 云盘</b>：点渠道 → 弹出登录窗口，登录一次即可。令牌自动保存，到期前会自动续期。<br>
+        &nbsp;&nbsp;· <b>123 云盘</b>：点渠道 → 弹出登录窗口，登录一次即可。登录状态自动保存，到期前会自动续期。<br>
         &nbsp;&nbsp;· <b>WebDAV</b>：填服务器地址 + 账号 + 应用密码。坚果云、群晖、Nextcloud 都行。
         123 云盘的地址是 <b>https://webdav.123pan.com/webdav</b>，应用密码在 123 网页版
         「工具中心 → 第三方挂载 → WebDAV 授权管理 → 添加应用（选读写）」里生成，<b>不是</b>登录密码。<br>
-      · <b>云端目录固定</b>：网盘里的 <b>ZCL-Whiteboard-Backup</b> —— manifest.json（索引）、
+      · <b>云端文件夹固定</b>：网盘里的 <b>ZCL-Whiteboard-Backup</b> —— manifest.json（索引）、
         boards/&lt;id&gt;.json（每块白板一个文件）、thumbs/（缩略图）。Windows、Android、网页版写的是
         <b>同一份结构</b>，所以三端登同一个网盘就是同一批白板：这边写、那边打开接着写。<br>
       · <b>自动备份</b>：面板里可设「每天 / 每周」定时备份（含几点），也可以随时点「立即备份」。
         面板会显示上次备份的时间、传了几块、有没有失败。<br>
-      · <b>恢复</b>：画廊里会列出"只存在云端、本机还没有"的白板，点开即下载。
-        本机删掉的白板<b>不会</b>被云端顺带删掉。<br>
+      · <b>看云端有哪些白板</b>：点面板里的「刷新云端列表」，画廊里就会出现"只在云端、这台设备还没有"的白板，点开即下载。
+        平时不会自动去网盘读列表（白板多的时候一次要拉几十张预览图，很费流量），想更新就点一下刷新。<br>
+        这台设备上删掉的白板<b>不会</b>被云端顺带删掉。<br>
       · <b>换网盘不串台</b>：每个渠道各记各的同步历史，从 123 换成坚果云不会把记录混在一起。<br>
       · 没网的时候照常写字，等有网了再备份即可（定时备份失败不会影响本地任何功能）。
       <br><br><b>21. 多端：Windows / Android / 网页版（iPad、iPhone）</b><br>
@@ -5944,28 +5946,28 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         直接开标签页也能用，但只算网页。<br>
       · <b>网页版能做什么</b>：书写（Apple Pencil 可直接写，力度压感依赖浏览器上报）、荧光笔、橡皮、套索、
         形状、文本 / 便签、图片与 SVG 导入、导出 PNG / SVG、多人协作、网盘同步。<br>
-      · <b>网页版没有的</b>：PDF 导入与导出 PDF、离线 OCR、计算器、微信分享、本机文件夹备份、检查更新 ——
+      · <b>网页版没有的</b>：PDF 导入与导出 PDF、离线文字识别、计算器、微信分享、文件夹备份、检查更新 ——
         这些依赖桌面版的本地能力。对应的按钮在网页版里会<b>自动隐藏</b>，不会留一个点了没反应的入口。<br>
       · <b>第一次进网页版</b>：会先看到白板列表和新手引导，点「跳过」→「＋新建」即可开始。
         iPad 竖屏工具栏在左侧，横屏与手机在底部；鼠标/手指停手两秒多工具栏会自动变淡，碰一下就回来。
       <br><br><b>22. 数据与隐私（到底什么上网、什么不上网）</b><br>
-      · <b>默认完全本机</b>：不登录也能用全部本地功能；白板存在这台设备的应用数据里，不会后台上传。<br>
+      · <b>默认只存在这台设备</b>：不登录也能用全部功能；白板只保存在这台机器上，不会后台上传。<br>
       · <b>只有三种情况会走网络</b>：① 你开了协作（房间号）；② 你接了网盘并上传或开了定时备份；
         ③ 桌面版启动后检查更新（只读版本号，24 小时最多一次，设置里可关）。<br>
       · 协作只传白板的笔迹与对象数据，<b>不传图片</b>；信令服务器只牵线，不存内容。<br>
-      · 网盘备份传到你<b>自己的</b>网盘账号。网页版经转发地址走时是纯透传，不在中转服务器落盘。<br>
-      · 删除白板只删本机那份；网盘里的备份要不要删，由你在网盘里决定。
+      · 网盘备份传到你<b>自己的</b>网盘账号。网页版走转发时只是原样转交，中转服务器不保存内容。<br>
+      · 删除白板只删这台设备上的那份；网盘里的备份要不要删，由你在网盘里决定。
       <br><br><b>23. 常见问题（FAQ）</b><br>
       · <b>三端怎么同步？</b>不是实时同步，是<b>经网盘</b>：三端各接同一个 123 云盘 / WebDAV，各自备份与拉取。
         想同时写同一块板用「协作」，不要靠云盘（云端是整文件覆盖，同时写会互相盖掉）。<br>
       · <b>协作连不上？</b>先确认两边房间号一致、对方还开着协作面板。同一 Wi-Fi 会走直连，跨网络要能上网
         （点对点打不通会自动转中继，通常等 3~5 秒）。公司/酒店网络封 UDP 时只能走中继，慢一些但能连。<br>
-      · <b>云盘连不上？</b>WebDAV 的密码必须是<b>应用密码</b>，不是登录密码；地址要带协议头（https://）。
+      · <b>云盘连不上？</b>WebDAV 的密码必须是<b>应用密码</b>，不是登录密码；地址要以 https:// 开头。
         123 云盘推荐用内置的登录窗口，比手填 WebDAV 稳。<br>
       · <b>网页版能装成 App 吗？</b>iPad/iPhone 用「添加到主屏幕」；Android 用 Chrome 菜单里的
         「添加到主屏幕」也能全屏打开。想要完整功能（PDF、OCR、计算器、本地备份）还是装桌面版或 APK。<br>
-      · <b>网页版很慢？</b>首屏是单文件应用（gzip 后约 1 MB），第一次要下完才能用，之后走缓存会快很多；
-        网络差的时候建议改用桌面版或局域网自建服务（仓库里的 build/web-serve.js）。<br>
+      · <b>网页版很慢？</b>第一次打开要下载约 1 MB，下完就能用，之后再打开会快很多；
+        网络差的时候建议改用桌面版。<br>
       · 导入大 SVG 卡顿：已做同色路径合并与分批解析，极复杂文件仍慢属正常。<br>
       · PDF 选完没反应 / 一直"正在解析"：1.4.30 及更早版本随包 PDF 解析引擎被截断，1.4.31 已更换完整文件；
         解析超过 12 秒会明确报错，不会再无声卡住。<br>
@@ -5978,15 +5980,14 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     </div>
     <!-- 逆向参考与官方动画演示：普通用户用不到，放在正文之后，别挡在「1. 软件简介」前面 -->
     <div style="margin:12px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
-      <b style="color:var(--g-text)">官方技术栈（逆向自 Microsoft.Whiteboard_20.11214.5532.AppxBundle）</b><br>
-      · 引擎：Win2D (Microsoft.Graphics.Canvas 1.23.0) + Direct2D/DirectWrite/Direct3D11 · 数据：LevelDB 本地存储（leveldb.dll）<br>
+      <b style="color:var(--g-text)">技术来源（逆向自微软白板官方安装包）</b><br>
+      · 引擎：Win2D + Direct2D / DirectWrite / Direct3D11（微软官方同款）· 数据：LevelDB 本地存储<br>
       · 墨迹：Windows Ink Analysis + Ink.Vectorize 1.0.2019.00005（墨迹→SVG 矢量，对应本软件 SVG 导出）· 组件：Microsoft.Input.Ink.Vectorize.dll（墨迹矢量化）/ Microsoft.Input.Ink.Analysis.dll（墨迹分析 WinRT 层）已内置 app 目录· 数据传输组件：IDR.DataTransfer<br>
       · 编译：.NET Native 2.2.27420（AOT）· 动画参数：Fluent 进入 250ms 快进缓出 / 退出 167ms 缓出快进 / 交互 167ms Standard / 按压 scale(.96) / 缩放惯性摩擦 0.85<br>
       · 识别模型（官方 iadata 权重已解析并内置识别引擎）：ShapeExpert（200 维×588,214 权重，形状识别）、MathSymbolClf（128 维×171,906 权重，数学符号）、MathFormularClf（10 维×1,632 权重，数学公式判定）<br>
-      · 注：模型输入特征提取器位于 WhiteboardWRT.dll 二进制内（未提取），权重已内置，待特征对齐后启用官方识别推理。
     </div>
     <div style="margin:8px 0 4px;padding:10px 12px;background:var(--g-w1);border-radius:12px;border:1px solid var(--g-sep);font-size:12px;color:#7c9cc4;line-height:1.7">
-      <b style="color:var(--g-text)">官方动画演示（Lottie，逆向自 WhiteboardWRT.dll 内嵌 After Effects 数据）</b><br>
+      <b style="color:var(--g-text)">官方动画演示（从微软白板安装包里提取的原版动画）</b><br>
       <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap">
         <select id="lottie-sel" style="font-size:12px;padding:3px 6px;border:1px solid var(--g-ctl-line);border-radius:8px">
           <option value="anim_1">官方手写演示（0.43s）</option>
@@ -6327,12 +6328,12 @@ if(document.readyState==="loading"){
         <div class="add-item" data-a="add-link"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M1423 476Q1360 413 1273 413Q1186 413 1123 476L768 831Q705 894 705 981Q705 1018 719 1050Q723 1061 723 1071Q723 1088 710 1101Q696 1115 679 1115Q667 1115 657 1111Q654 1110 653 1110Q621 1096 584 1096Q497 1096 434 1159L302 1291Q239 1354 239 1441Q239 1528 302 1591Q365 1654 452 1654Q539 1654 602 1591L756 1437Q766 1427 766 1413Q766 1400 756 1390Q746 1380 732 1380Q719 1380 709 1390L555 1544Q516 1583 452 1583Q388 1583 349 1544Q310 1505 310 1441Q310 1377 349 1338L481 1206Q520 1167 584 1167Q648 1167 687 1206L1009 884Q1048 845 1048 781Q1048 717 1009 678Q970 639 906 639Q842 639 803 678L640 841Q630 851 630 865Q630 878 640 888Q650 898 664 898Q676 898 686 888L849 725Q864 710 884 710Q928 710 958 740Q988 770 988 814Q988 834 973 849L651 1171Q640 1182 640 1196Q640 1209 651 1220Q661 1230 674 1230Q688 1230 698 1220L1020 898Q1055 863 1055 814Q1055 765 1020 730Q985 695 936 695Q887 695 852 730L689 893Q674 908 654 908Q610 908 580 878Q550 848 550 804Q550 784 565 769L920 414Q983 351 1070 351Q1157 351 1220 414Q1283 477 1283 564Q1283 651 1220 714L1116 818Q1106 828 1106 842Q1106 855 1116 865Q1126 875 1140 875Q1153 875 1163 865L1267 761Q1354 674 1354 587Q1354 500 1267 413ZM1463 585Q1463 522 1426 485Q1389 448 1326 448Q1263 448 1226 485L871 840Q808 903 808 966Q808 1029 871 1092Q934 1155 997 1155Q1060 1155 1123 1092L1286 929Q1301 914 1321 914Q1365 914 1395 944Q1425 974 1425 1018Q1425 1038 1410 1053L1247 1216Q1160 1303 1073 1303Q986 1303 899 1216Q812 1129 812 1042Q812 955 899 868L1254 513Q1317 450 1404 450Q1491 450 1554 513Q1617 576 1617 663Q1617 750 1554 813L1450 917Q1440 927 1440 941Q1440 954 1450 964Q1460 974 1474 974Q1487 974 1497 964L1601 860Q1688 773 1688 686Q1688 599 1601 512Q1514 425 1427 425Q1340 425 1253 512L898 867Q835 930 835 993Q835 1056 898 1119Q961 1182 1024 1182Q1087 1182 1150 1119L1313 956Q1328 941 1348 941Q1392 941 1422 971Q1452 1001 1452 1045Q1452 1065 1437 1080L1274 1243Q1187 1330 1100 1330Q1013 1330 926 1243Q839 1156 839 1069Q839 982 926 895L1281 540Q1344 477 1431 477Q1518 477 1581 540Q1644 603 1644 690Q1644 777 1581 840L1477 944Q1467 954 1467 968Q1467 981 1477 991Q1487 1001 1501 1001Q1514 1001 1524 991L1628 887Q1691 824 1691 737Q1691 650 1628 587Q1541 500 1454 500Q1367 500 1280 587Z" fill="currentColor"/></svg>添加链接…</div>
         <div class="add-item" data-a="import-camera"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M1024 768Q909 768 826.5 850.5Q744 933 744 1048Q744 1163 826.5 1245.5Q909 1328 1024 1328Q1139 1328 1221.5 1245.5Q1304 1163 1304 1048Q1304 933 1221.5 850.5Q1139 768 1024 768ZM1920 576Q1920 431 1820.5 331.5Q1721 232 1576 232H472Q327 232 227.5 331.5Q128 431 128 576V1520Q128 1665 227.5 1764.5Q327 1864 472 1864H1576Q1721 1864 1820.5 1764.5Q1920 1665 1920 1520ZM1792 576V1520Q1792 1598 1735 1655Q1678 1712 1600 1712H448Q370 1712 313 1655Q256 1598 256 1520V576Q256 498 313 441Q370 384 448 384H1600Q1678 384 1735 441Q1792 498 1792 576ZM1664 1048Q1664 1195 1567.5 1291.5Q1471 1388 1324 1388Q1177 1388 1080.5 1291.5Q984 1195 984 1048Q984 901 1080.5 804.5Q1177 708 1324 708Q1471 708 1567.5 804.5Q1664 901 1664 1048Z" fill="currentColor"/></svg>拍摄照片…</div>
         <div class="add-item" data-a="connector">连接器（对象间连线）</div>
-        <div class="add-item" data-a="templates"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M384 0H1664V384H2048V2048H0V0ZM384 1920H1920V1792H384ZM384 384H1920V256H384ZM128 1792H256V1920H128Z" fill="currentColor"/></svg>插入模板（官方模板库）</div>
+        <div class="add-item" data-a="templates"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M384 0H1664V384H2048V2048H0V0ZM384 1920H1920V1792H384ZM384 384H1920V256H384ZM128 1792H256V1920H128Z" fill="currentColor"/></svg>插入模板</div>
         <div class="add-sep"></div>
         <div class="add-item" data-a="shapePen"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M2048 1713Q2048 1647 2023.0 1585.0Q1998 1523 1950 1475L633 158L0 0L158 633L1475 1950Q1523 1998 1585.0 2023.0Q1647 2048 1713 2048Q1782 2048 1843.0 2021.5Q1904 1995 1949.5 1949.5Q1995 1904 2021.5 1843.0Q2048 1782 2048 1713ZM326 620Q432 585 508.5 508.5Q585 432 620 326L1701 1408L1408 1701ZM176 176 505 258Q495 304 472.5 345.0Q450 386 418.0 418.0Q386 450 345.0 472.5Q304 495 258 505ZM1792 1499Q1817 1524 1840.0 1546.0Q1863 1568 1881.0 1592.5Q1899 1617 1909.5 1645.5Q1920 1674 1920 1712Q1920 1755 1903.5 1792.5Q1887 1830 1858.5 1858.5Q1830 1887 1792.5 1903.5Q1755 1920 1712 1920Q1674 1920 1645.5 1909.5Q1617 1899 1592.5 1881.0Q1568 1863 1546.0 1840.0Q1524 1817 1499 1792Z" fill="currentColor"/></svg>形状笔（画完自动转形状）</div>
         <div class="add-item" data-a="laser">激光笔</div>
         <div class="add-item" data-a="pointer">演示指针</div>
-        <div class="add-item" data-a="timer"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M1966 256H1831L1661 768H1027L857 256H722L637 512H259L174 256H39L381 1280H515L789 459L1277 1920H1411ZM594 640 448 1077 302 640ZM1618 896 1344 1717 1070 896Z" fill="currentColor"/></svg>计时器（官方教育功能）</div>
+        <div class="add-item" data-a="timer"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M1966 256H1831L1661 768H1027L857 256H722L637 512H259L174 256H39L381 1280H515L789 459L1277 1920H1411ZM594 640 448 1077 302 640ZM1618 896 1344 1717 1070 896Z" fill="currentColor"/></svg>计时器</div>
         <div class="add-sep"></div>
         <div class="add-item" data-a="new"><svg class="mi-ic" width="18" height="18" viewBox="0 0 2048 2048" style="flex:none"><path d="M2048 1088V960H1088V0H960V960H0V1088H960V2048H1088V1088Z" fill="currentColor"/></svg>新建白板</div>
       </div>
@@ -6930,7 +6931,7 @@ const VU={
     try{
       const ctx=this.ensureCtx();
       const md=navigator.mediaDevices;
-      if(!md) throw new Error("没有 mediaDevices（页面不在安全上下文）");
+      if(!md) throw new Error("这台设备不支持麦克风监听");
       let stream=null;
       if(kind==="mic"){
         /* 关掉三件套后处理：音量表要显示"真实输入"，不是被 AGC 拉平后的结果 */
@@ -12109,7 +12110,12 @@ function draw(fast){
      /* 1.4.117：书写期（含抬笔后 INK_GUARD_MS）【绝不】走粗预览，见 `_lastInkAt` 的注释。
         注意判据只看"刚才在不在写"，不看 change 的形状 —— 书写中任何一次整帧都同步做，
         因为这条分流的代价是"整屏糊 200~400ms"，比一次 150ms 的重建更伤。 */
-     &&performance.now()-_lastInkAt>INK_GUARD_MS){
+     &&performance.now()-_lastInkAt>INK_GUARD_MS
+     /* 1.4.173：协作时【对方】刚落笔/擦除/拖动，同样不许走粗预览。
+        接收侧的 dragMode 永远为空、S.drawing 也为空，上面三条守卫一条都不命中 ⇒
+        对方每落一笔，本机就 1/3 分辨率糊一次（实测 6 笔 → 6 次 band，full/band 交替）。
+        时间戳由 wbcollab 在应用远端改动时刷新（见 markRemoteMotion）。 */
+     &&!(+window.__wbRemoteInk>performance.now())){
     /* 先让缓冲区尺寸/边距与当前画布对齐（切板/首次落笔时 _cacheMdev 可能是旧的）。
        ensureCacheCanvas 幂等；尺寸真变了它会把 _cacheReady 置 false —— 对 preview 无影响。 */
     try{ensureCacheCanvas();}catch(e){}
@@ -13898,7 +13904,7 @@ async function beautifyInk(){
               const col=st[0]?st[0].color:"#1f1f1f";
               S.objs.push({type:"shape",kind,x:sh.x,y:sh.y,w:Math.max(8,sh.w),h:Math.max(8,sh.h),color:col,width:2,fill:false,lineStyle:0,z:Date.now()+Math.random()});
             });});
-          toast("官方引擎识别 "+nShapes+" 个形状");
+          toast("识别为 "+nShapes+" 个形状");
           S.sel=[];hideSelBox();draw();return;
         }
         /* 官方单词 bbox 分组 → 每组 JS 模板字形替换 */
@@ -13915,7 +13921,7 @@ async function beautifyInk(){
             hits.forEach(g=>{const r2=beautifyGroup(g.list,added);if(r2!==null){n++;outs.push(r2);}});
             if(n>0){
               commit(()=>{st.forEach(o=>{const i=S.objs.indexOf(o);if(i>=0)S.objs.splice(i,1);});added.forEach(o=>S.objs.push(o));});
-              toast("官方引擎分组美化 "+n+" 字符："+outs.join(" "));
+              toast("已美化 "+n+" 个字："+outs.join(" "));
               S.sel=[];hideSelBox();draw();return;
             }
           }
@@ -13928,7 +13934,7 @@ async function beautifyInk(){
     const added=[];const r=beautifyGroup(st,added);
     if(r===null){toast("未能识别该笔画（相似度不足），请确认字形完整");return;}
     commit(()=>{st.forEach(o=>{const i=S.objs.indexOf(o);if(i>=0)S.objs.splice(i,1);});added.forEach(o=>S.objs.push(o));});
-    toast("已美化手写为 '" + r + "'（官方字形模板）");
+    toast("已美化手写为 '" + r + "'");
     S.sel=[];hideSelBox();draw();return;
   }
   const byX=st.map((o,i)=>{const b=objBounds(o);return {o,i,cx:b.x+b.w/2,w:b.w};});
@@ -14370,13 +14376,13 @@ function inkEngineFail(){
     _engState.disabled=true;
     if(!window.__engWarned){
       window.__engWarned=1;
-      toast("官方识别引擎多次调用失败，本会话已停用（形状笔改用内置几何识别，功能不受影响）");
+      toast("识别服务多次失败，这次先关掉（形状笔照常用内置识别，不影响使用）");
     }
     return;
   }
   if(!window.__engWarned&&_engState.fails>=2){
     window.__engWarned=1;
-    toast("官方识别引擎暂时不可用（"+(_engState.why||"未知")+"），已回退内置识别");
+    toast("识别服务暂时不可用（"+(_engState.why||"未知")+"），先用内置识别");
   }
 }
 window.__inkEngine=()=>({..._engState});
@@ -14472,11 +14478,11 @@ async function inkToText(){
   ((S.sel&&S.sel.length)?S.sel:S.objs).forEach(collect);
   if(!strokes.length){toast("先写点字，或者用选择框圈出要转文字的墨迹");return;}
   if(strokes.length>200){toast("墨迹太多（"+strokes.length+" 条），先圈出一段再转");return;}
-  toast("正在识别手写…（官方引擎，"+(strokes.length)+" 笔）");
+  toast("正在识别手写…（"+(strokes.length)+" 笔）");
   const payload=strokes.map(o=>o.points.map(p=>[p.x,p.y,p.t||0,p.p==null?0.5:p.p]));
   let r=null;
   try{ r=await inkEngineCall({strokes:payload}); }catch(e){ r={error:String((e&&e.message)||e)}; }
-  if(!r||r.error){toast("官方书写引擎不可用（"+(r&&r.error||"未知")+"）");return false;}
+  if(!r||r.error){toast("识别服务不可用（"+(r&&r.error||"未知")+"）");return false;}
   const paras=inkGroupWords(r.words||[]);
   if(!paras.length){toast("没认出文字（试着一行一行写清楚些）");return false;}
   const made=[];
@@ -15447,7 +15453,7 @@ function clMetaPump() {
          只继续补预览图（流量小两个数量级），并说一句实话。 */
       if (m && m.range === "off" && !_clMetaNoName) {
         _clMetaNoName = true;
-        try { toast("这个网盘不支持只读文件尾部，为省流量本次只补预览图、不补名字"); } catch (e) { }
+        try { toast("这个网盘不支持只读取文件的一部分，这次只更新了预览图，名称暂时沿用原来的。"); } catch (e) { }
       }
       if (!m || !m.ok) return;
       const bd = (CL.cloudBoards || []).find((b) => String(b.id) === it.id);
@@ -15456,7 +15462,10 @@ function clMetaPump() {
       if (m.name && (!bd.name || /^云端备份/.test(String(bd.name)))) { bd.name = m.name; dirty = true; }
       if (m.thumbData && !bd.thumbData) { bd.thumbData = m.thumbData; dirty = true; }
       if (m.thumb && !bd.thumb) bd.thumb = m.thumb;
-      if (dirty) clPatchCloudCard(bd);
+      /* 1.4.176：补到的真名/缩略图必须回写本机清单 —— 不回写的话，下次开画廊
+         `CL.cloudBoards` 里还是占位名，又会把这 8 张重新问一遍（Android 上每条 2~3
+         个请求，等于每天开几次画廊就多花几遍）。合并落盘：一批补完写一次。 */
+      if (dirty) { clPatchCloudCard(bd); clListSaveSoon(); }
     }).catch(() => { }).then(() => {
       _clMetaBusy--;
       /* 只在队列里还有货时继续；空了就**停**，等用户往下滚（clMetaScrollHook） */
@@ -15527,7 +15536,7 @@ function bkStatus(text){
   if(cb)cb.checked=!!S.bkAuto;
   if(!el)return;
   if(text){el.textContent=text;return;}
-  if(!S.bkDir){el.textContent="未设置备份文件夹：数据仍保存在本机（不影响使用），只是不会额外备份一份到文件夹。";return;}
+  if(!S.bkDir){el.textContent="未设置备份文件夹：白板仍保存在这台电脑上，不影响使用，只是不会额外备份一份到文件夹。";return;}
   let s=S.bkAuto?"自动备份已开启":"自动备份已关闭（可点「立即备份」）";
   s+=S.bkLast?(" · 上次备份 "+new Date(S.bkLast).toLocaleString("zh-CN")):" · 还没有备份过";
   if(S.bkCount)s+=" · 已备份 "+S.bkCount+" 块白板";
@@ -15537,7 +15546,7 @@ let _bkBusy=false,_bkTimer=null;
 /* 立即备份：把所有白板序列化（serReplacer 保留 dataUrl/板缩略图、剥掉运行时 Image/Path2D）交给主进程写盘 */
 async function backupNow(opt){
   const o=opt||{};
-  if(!bkBridgeOk()){if(o.manual)toast("本机文件夹备份需要桌面版；安卓 / 网页版请用云盘备份");return {ok:false,err:"no-bridge"};}
+  if(!bkBridgeOk()){if(o.manual)toast("文件夹备份只在桌面版可用；安卓、网页版请用云盘备份");return {ok:false,err:"no-bridge"};}
   if(!S.bkDir){if(o.manual)toast("请先选择备份文件夹");return {ok:false,err:"no-dir"};}
   if(_bkBusy)return {ok:false,busy:true};
   _bkBusy=true;
@@ -15619,14 +15628,14 @@ function clPaintChannels() {
     b.type = "button";
     b.className = "ms-chan";
     b.dataset.ch = c.id;
-    if (!c.ready && !dev) { b.disabled = true; b.title = c.note || "待接入"; }
+    if (!c.ready && !dev) { b.disabled = true; b.title = "暂未开放，请先用 123 云盘或 WebDAV"; }
     b.innerHTML = '<span class="ms-ci" style="background:' + ic.c + '">' + clEsc(ic.t) + "</span>" +
       '<span class="ms-ct"><span class="ms-cn">' + clEsc(c.name) + "</span>" +
       '<span class="ms-cd">' + clEsc(c.ready
-        ? (c.id === "dav" ? "标准协议 · 填地址即可" : "已支持 · 自动增量备份")
-        : (dev ? "联调模式：可登录取证" : "需要一次登录做接口联调")) + "</span></span>" +
+        ? (c.id === "dav" ? "填地址就能用" : "已支持 · 只传改动过的")
+        : (dev ? "调试模式" : "暂未开放")) + "</span></span>" +
       (c.ready ? '<span class="ms-chev">\u203a</span>'
-        : (dev ? '<span class="ms-chev">\u203a</span>' : '<span class="ms-tag">待接入</span>'));
+        : (dev ? '<span class="ms-chev">\u203a</span>' : '<span class="ms-tag">暂未开放</span>'));
     box.appendChild(b);
   }
 }
@@ -15635,8 +15644,7 @@ function clPickChannel(id) {
   CL_VIEW.pick = id;
   clMsg("");
   if (c && !c.ready && !(CL.state && CL.state.dev)) {
-    clMsg("「" + c.name + "」还在联调：" + (c.note || "") +
-      "。想先接这一家，跟我说一声 —— 我按 123 云盘同样的方法，用你登录后的一次会话取证接口就能通。");
+    clMsg("「" + c.name + "」暂时还不能用，请先用 123 云盘或 WebDAV。");
     return;
   }
   if (id === "dav") { clView("dav"); return; }
@@ -15785,7 +15793,7 @@ function clPaintPanel() {
       /* 阿里云盘是按小时换的：access_token 2 小时就过期，写"有效期至 x 月 x 日"会显示成 0 天，
          反而吓人。这里直接说清机制。 */
       expEl.className = "ms-exp";
-      expEl.innerHTML = "访问令牌 2 小时一换 · <b>到期前自动续期，不用管</b>";
+      expEl.innerHTML = "登录 2 小时更新一次 · <b>到期前自动续期，不用管</b>";
     } else if (!st.tokenExp) {
       expEl.className = "ms-exp";
       expEl.innerHTML = "有效期未知 · <b>到期前会自动续期</b>";
@@ -15823,6 +15831,8 @@ function clPaintPanel() {
       s2.textContent = clSyncText(st);
     }
   }
+  /* 1.4.176：把「本机这份清单是什么时候读的」写出来，用户才知道要不要点刷新 */
+  clListAtPaint(CL.listAt, (CL.cloudBoards || []).length);
 }
 
 async function clRefresh() {
@@ -15832,9 +15842,15 @@ async function clRefresh() {
   CL.loaded = true;
   clPaintIcons();
   clPaintPanel();
-  /* 已连接就顺手拉一次云端清单（内部 2 分钟节流）：画廊要靠它把"只存在云端"的板画出来。
-     fire-and-forget —— 拉清单可能慢（每块板一次缩略图 GET），不能挡住图标刷新。 */
-  if (CL.state && CL.state.connected) clRefreshCloudBoards(false);
+  /* 1.4.176：启动 / 开面板**只读本机缓存**，一个请求都不发。
+     云端清单要靠用户按「刷新云端列表」才会去读（见 clListSave/clListLoad 注释）。 */
+  if (CL.state && CL.state.connected) {
+    const had = clListLoad();
+    if (had) {
+      try { clPaintPanel(); } catch (e) { }
+      if (S.page === "list") { try { renderBoards(); } catch (e) { } }
+    }
+  }
 }
 
 /* 打开面板：无论从画板右上角还是画廊右上角点，都是同一个面板 */
@@ -15883,10 +15899,10 @@ async function clLogin() {
     "timeout": "登录窗口超时未返回。已复位，可以再点一次。",
     "timeout:webLogin": "登录窗口超时未返回。已复位，可以再点一次。",
     "cancelled": "已取消登录。",
-    "no-token": "已点「已登录」，但还没读到网盘令牌 —— 请先在窗口里登录到文件列表，再点一次。",
+    "no-token": "已点「已登录」，但还没读到登录信息 —— 请先在窗口里登录到文件列表，再点一次。",
     "no-cookie": "还没读到夸克登录态 —— 请先在窗口里登录，再点「已登录」。",
-    "login-failed": "登录窗口关掉了，但没读到令牌 —— 请在里面登录到网盘文件列表（能看到文件），再点「已登录」。",
-    "native-unavailable:webLogin": "这台设备的登录组件没装好，请更新到最新安卓包。"
+    "login-failed": "登录窗口关掉了，但没读到登录信息 —— 请在里面登录到网盘文件列表（能看到文件），再点「已登录」。",
+    "native-unavailable:webLogin": "这台设备缺少登录组件，请更新到最新的安卓版。"
   };
   let r = null;
   try { r = await br.login({ channel: ch }); } catch (e) { r = { ok: false, err: String((e && e.message) || e) }; }
@@ -15895,8 +15911,8 @@ async function clLogin() {
   if (!r || !r.ok) {
     const k = String((r && r.err) || "");
     clMsg(r && r.err === "channel-not-ready"
-      ? ("「" + ((r && r.name) || ch) + "」的文件接口还没联调，先用 123 云盘或 WebDAV。")
-      : (CL_ERR[k] || ("打不开登录窗口（" + (k || "未知错误") + "），请重试。")), "#cl-msg-go");
+      ? ("「" + ((r && r.name) || ch) + "」暂时还不能用，请先用 123 云盘或 WebDAV。")
+      : (CL_ERR[k] || ("打不开登录窗口，请重试。")), "#cl-msg-go");
     return;
   }
   clMsg(window.__wbAndroidReady
@@ -15925,8 +15941,8 @@ async function clUsePan(silent, chId) {
   const r = await br.save({ kind: "pan", channel: pick });
   if (!r || !r.ok) {
     clMsg((r && r.err === "auth")
-      ? "令牌无效或已过期 —— 关掉登录窗口重新登一次。"
-      : (r && r.err === "channel-not-ready" ? "这个网盘的接口还没联调。" : ("连接失败：" + ((r && r.err) || "未知错误"))), "#cl-msg-go");
+      ? "登录已过期 —— 关掉登录窗口重新登一次。"
+      : (r && r.err === "channel-not-ready" ? "这个网盘暂时还不能用，请换一个。" : ("连接失败：" + ((r && r.err) || "未知错误"))), "#cl-msg-go");
     return false;
   }
   CL.state = r;
@@ -15936,7 +15952,11 @@ async function clUsePan(silent, chId) {
   try { await br.loginClose(); } catch (e) { }
   toast(r.account ? ("云端备份已连接：" + r.account) : "云端备份已连接");
   clPaintIcons(); clPaintPanel(); clPaintTrashBadge();
-  clRefreshCloudBoards(true);
+  /* 1.4.176：刚连上时只有"这台电脑还没有这个账号的列表"才自动读一次 ——
+     换个号第一次用，空画廊会让人以为云端没东西；而重新授权/重复连接时
+     本地已经有列表了，再读一遍纯属白花流量。 */
+  if (!clListLoad()) clRefreshCloudBoards(true);
+  else if (S.page === "list") { try { renderBoards(); } catch (e) { } }
   return true;
 }
 
@@ -16066,7 +16086,7 @@ function clApplyPrefs(data) {
 }
 function clPrefsText() {
   const p = CL.prefs;
-  if (!p || !p.data) return "还没有云端设置备份（下次备份时会一起上传）";
+  if (!p || !p.data) return "还没有云端设置备份（下次备份时自动上传）";
   const d = new Date(p.savedAt || 0);
   const ds = (d.getMonth() + 1) + "-" + String(d.getDate()).padStart(2, "0") + " " +
     String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -16108,11 +16128,20 @@ async function clSync(manual, silent) {
     }
     /* 清账：只认主进程回报"确实搬进回收站"的 id。
        不用"云端清单里没有了"来判断 —— 清单可能有可见延迟，会把没处理的也误清掉。 */
-    if (Array.isArray(r.delOk) && r.delOk.length) cloudDelUnmark(r.delOk);
+    if (Array.isArray(r.delOk) && r.delOk.length) {
+      cloudDelUnmark(r.delOk);
+      /* 1.4.176：**不再为了"画廊跟着变"重拉清单**（一次 60 条请求）。
+         本地缓存里把这几块剔掉就行 —— 不剔的话，删除名单一清空，画廊会凭旧缓存
+         把它变回一张「☁ 未下载」，看起来像"删了又冒出来"。 */
+      try {
+        const del = new Set(r.delOk.map(String));
+        CL.cloudBoards = (CL.cloudBoards || []).filter((b) => !del.has(String(b.id)));
+        clListSave();
+        if (S.page === "list") renderBoards();
+      } catch (e) { }
+    }
     try { CL.state = await br.state(); } catch (e) { }
     if (!silent) { clPaintPanel(); clPaintIcons(); }
-    /* 刚传完：云端清单变了（新板 / 被移走的板），立刻重拉一次，画廊要跟着变 */
-    clRefreshCloudBoards(true);
     if (manual) {
       let s = "已备份：" + (r.up || 0) + " 块上传、" + (r.skipped || 0) + " 块跳过";
       if (r.moved) s += "、" + r.moved + " 块移入云端回收站";
@@ -16263,11 +16292,90 @@ function clAdoptCats(list) {
   }
 }
 
+/* ══ 1.4.176：云端清单只按需读，读完存本机 ══════════════════════════════
+   用户口径（原话）：**不自动读取云端白板**，只有按「刷新云端列表」才读一次并
+   保存在本地；下次打开时"上次显示几块云白，这次就有几块"，不再联网。
+   为什么必须这样：一次 cloud-list 不是一条请求 —— 清单 + boards/ 目录 +
+   回收站清单 + settings/cats + settings/prefs，再加**每块板一张缩略图**
+   （123 那边一张要两条请求）。24 块板≈60 条请求、几百 KB；以前每次启动、
+   每次打开邮箱面板都会跑一遍，非会员 1GB/日 的下载额度几天就见底。
+   关掉自动读之后，只有手动刷新会花这份流量。
+   ⚠ 缓存按「渠道 + 账号 + 地址」分开：换个网盘账号不该看到上一个账号的清单。 */
+function clListKey() {
+  const st = CL.state || {};
+  return "wb.cloud.list.v1@" + [st.kind || "", st.channel || "",
+    st.user || st.account || "", st.url || ""].join("|");
+}
+function clListAtPaint(at, n) {
+  const el = document.querySelector("#cl-listat");
+  if (!el) return;
+  if (!at) {
+    el.textContent = "还没有查看过云端白板。点「刷新云端列表」可以看看网盘里有哪些白板。";
+    return;
+  }
+  const d = new Date(Number(at) || 0);
+  const p = (x) => (x < 10 ? "0" : "") + x;
+  el.textContent = "云端共 " + (n || 0) + " 块白板 · 列表更新于 " +
+    (d.getMonth() + 1) + "月" + d.getDate() + "日 " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+/* keepAt：只补名字/缩略图时的回写 —— 不能把 at 顶成"刚刚刷新过"，
+   否则面板会骗用户说列表是新的（其实内容没重读过）。 */
+function clListSave(keepAt) {
+  try {
+    const data = {
+      at: keepAt ? (Number(keepAt) || Date.now()) : Date.now(),
+      boards: CL.cloudBoards || [],
+      trash: CL.trash || [],
+      prefs: CL.prefs || null
+    };
+    const key = clListKey();
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      /* 缩略图是 base64，板一多会顶到 5MB 配额。退一步：**前 32 张的图留着**，后面
+         的只留名字 —— 用户一进画廊看到的那屏有图，往下滚再按可见补（不再整个列表
+         每开一次都重下）。名字必须全留：名字丢了画廊就退化成一串"云端备份 3a1b2c"。 */
+      const slim = Object.assign({}, data, {
+        boards: (data.boards || []).map((b, i) => {
+          if (i < 32) return b;
+          const o = Object.assign({}, b); delete o.thumbData; return o;
+        })
+      });
+      localStorage.setItem(key, JSON.stringify(slim));
+    }
+    clListAtPaint(data.at, (data.boards || []).length);
+  } catch (e) { }
+}
+/* 补名/补图后的合并落盘：一批 8 张补完写一次，别每条写一次 localStorage（缩略图是 base64） */
+let _clListSaveT = null;
+function clListSaveSoon() {
+  if (_clListSaveT) return;
+  _clListSaveT = setTimeout(() => {
+    _clListSaveT = null;
+    try { clListSave(CL.listAt); } catch (e) { }
+  }, 1500);
+}
+/* 只读本地：返回 true = 有缓存，已灌进 CL（画廊/面板随即能画出来） */
+function clListLoad() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(clListKey()) || "null"); } catch (e) { }
+  if (!d || !Array.isArray(d.boards)) return false;
+  CL.cloudBoards = d.boards;
+  CL.trash = Array.isArray(d.trash) ? d.trash : [];
+  CL.prefs = d.prefs || null;
+  CL.listAt = Number(d.at) || 0;
+  CL.cloudSig = (CL.cloudBoards || []).map((b) => String(b.id) + ":" + (b.updated || b.mtime || 0)).join(",");
+  clListAtPaint(CL.listAt, CL.cloudBoards.length);
+  return true;
+}
+
 async function clRefreshCloudBoards(force) {
   const br = clBridge();
   if (!br || !CL.state || !CL.state.connected) return;
+  /* ★ 1.4.176：非 force 一律不联网。以前这里还有个 2 分钟节流，但节流只是
+     "少读几次"，启动那一次照样跑满 60 条请求。现在自动路径彻底不发请求。 */
+  if (!force) return;
   const now = Date.now();
-  if (!force && now - (CL.listAt || 0) < 120000) return;
   CL.listAt = now;
   try {
     const r = await br.list();
@@ -16301,8 +16409,12 @@ async function clRefreshCloudBoards(force) {
       const changed = sig !== CL.cloudSig;
       CL.cloudSig = sig;
       if (changed && S.page === "list") renderBoards();
+      /* 1.4.176：读成功就落盘 —— 下次打开直接用这份，不再发请求 */
+      clListSave();
+      return true;
     }
-  } catch (e) { }
+    return false;
+  } catch (e) { return false; }
 }
 
 /* 到点了吗：每天/每周都按"最近一个应同步时刻"算，关机错过也会在下次启动补上 */
@@ -16343,7 +16455,7 @@ async function clApplyPrefsFromCloud() {
   const d = new Date(p.savedAt || 0);
   const ds = (d.getMonth() + 1) + "月" + d.getDate() + "日 " +
     String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  const ask = "用云端设置覆盖本机？\n\n云端那份：" + (p.dev || "未知设备") + " · " + ds +
+  const ask = "用云端的设置覆盖这台设备？\n\n云端那份：" + (p.dev || "未知设备") + " · " + ds +
     "\n共 " + (p.keys || 0) + " 项\n\n主题会立即生效，其余项在下次启动软件后生效。";
   if (!confirm(ask)) return;
   const n = clApplyPrefs(p.data);
@@ -16503,15 +16615,24 @@ function clPaintTrashList() {
 async function clOpenTrash() {
   const br = clBridge(); if (!br) return;
   const m = document.querySelector("#modal-cltrash"); if (m) m.classList.add("show");
-  const box = document.querySelector("#cl-tr-list");
-  if (box) box.innerHTML = '<div class="hint">正在读取云端…</div>';
-  await clLoadRemote();
-  /* 1.4.136：不加"空列表再等 1.2s 重读"—— 用户确认回收站本身没问题，
-     那反而让"确实是空的"多等一截。要最新数据就点「刷新」。 */
+  /* 1.4.176：回收站也走本机缓存，不联网；要最新的点窗口里的「刷新」。 */
+  clPaintTrashList();
+  clLoadRemote(false);
 }
-async function clLoadRemote() {
+/* 1.4.176：force=0 只画本机缓存；force=1 才真的去云端读一次（并落盘）。 */
+async function clLoadRemote(force) {
   const br = clBridge(); if (!br) return;
   const box = document.querySelector("#cl-tr-list");
+  if (!force) {
+    if ((CL.trash || []).length) { clPaintTrashList(); return; }
+    if (box) {
+      box.innerHTML = CL.listAt
+        ? '<div class="hint">上次查看时云端回收站是空的。要看最新情况，点右上角「刷新」。</div>'
+        : '<div class="hint">还没有查看过云端回收站。点右上角「刷新」查看。</div>';
+    }
+    return;
+  }
+  if (box) box.innerHTML = '<div class="hint">正在读取云端…</div>';
   try {
     const r = await br.list();
     if (!r || !r.ok) {
@@ -16520,7 +16641,10 @@ async function clLoadRemote() {
     }
     CL.trash = r.trash || [];
     CL.cloudBoards = r.boards || [];
+    CL.prefs = r.prefs || null;
+    clListSave();
     clPaintTrashList();
+    try { clPaintPanel(); } catch (e) { }
   } catch (e) {
     if (box) box.innerHTML = '<div class="hint">读取失败：' + clEsc((e && e.message) || e) + "</div>";
   }
@@ -16587,13 +16711,18 @@ async function clRestoreOne(id) {
   onCh("#cl-keep", (e) => clSaveKeep(!!(e && e.target && e.target.checked)));
   on("#cl-sync", () => clSync(true));
   /* 1.4.124：手动刷新云端清单（用户要的"刷新按钮"）。
-     平时清单是静默更新的（签名没变就不动画廊），但不放心的时候给一个明确的入口。 */
+     1.4.176 起这是**唯一**会去读云端的入口 —— 平时（启动、开面板、备份完）
+     一律用本机缓存，不再偷偷跑一遍几十条请求。 */
   on("#cl-reload", async () => {
     if (!CL.state || !CL.state.connected) { toast("还没有连接云盘"); return; }
-    CL.listAt = 0; CL.cloudSig = "";
-    const n = (CL.cloudBoards || []).length;
-    await clRefreshCloudBoards(true);
-    toast("云端清单已刷新（" + ((CL.cloudBoards || []).length || n) + " 块）");
+    const btn = document.querySelector("#cl-reload");
+    const old = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "正在读云端…"; }
+    CL.cloudSig = "";
+    const ok = await clRefreshCloudBoards(true);
+    if (btn) { btn.disabled = false; btn.textContent = old || "刷新云端列表"; }
+    if (!ok) { toast("刷新失败，先显示上次的列表"); return; }
+    toast("已刷新，云端共 " + (CL.cloudBoards || []).length + " 块白板");
   });
   on("#cl-trash", clOpenTrash);
   /* 重新授权：按"当前使用的渠道"重开登录窗口（不是渠道列表里默认那个） */
@@ -16604,9 +16733,9 @@ async function clRestoreOne(id) {
     CL.state = null; CL.pending = null;
     if (CL.pollT) { clearInterval(CL.pollT); CL.pollT = null; }
     clPaintIcons(); clPaintPanel(); clPaintTrashBadge();
-    toast("已退出云端备份（本机登录态保留，下次授权不用重新登录）");
+    toast("已退出云端备份。登录状态还留着，下次连接不用重新登录。");
   });
-  on("#cl-tr-refresh", clLoadRemote);
+  on("#cl-tr-refresh", () => clLoadRemote(true));
   /* 1.4.137：设置恢复 / 冲突副本 / 版本历史 */
   on("#cl-prefs-apply", clApplyPrefsFromCloud);
   on("#cl-conflicts", clOpenConflicts);
@@ -17012,7 +17141,7 @@ function galbgImgShrink(file){
           res({url:url,w:w,h:h});
         }catch(e){ rej(e); }
       };
-      img.onerror=()=>rej(new Error("这张图片无法解码"));
+      img.onerror=()=>rej(new Error("这张图片打不开"));
       img.src=fr.result;
     };
     fr.onerror=()=>rej(new Error("读取文件失败"));
@@ -17052,7 +17181,7 @@ $("#bk-auto").onchange=e=>{
   if(S.bkAuto)scheduleBackup();
 };
 $("#bk-pick").onclick=async()=>{
-  if(!bkBridgeOk()){toast("本机文件夹备份需要桌面版；安卓 / 网页版请用云盘备份");return;}
+  if(!bkBridgeOk()){toast("文件夹备份只在桌面版可用；安卓、网页版请用云盘备份");return;}
   const r=await window.backupBridge.pickFolder("选择白板备份文件夹");
   if(!r||!r.ok)return;
   S.bkDir=r.path;saveBackupPrefs();bkStatus("正在检查这个文件夹里已有的备份…");
@@ -17952,7 +18081,7 @@ function saveAll(forceThumb){
     try{json=JSON.stringify(S.boards,serReplacer);}catch(e){return;}
     if(json===_lsLast)return;
     if(json.length>24e6){
-      if(!_lsWarned){_lsWarned=1;toast("白板数据已超过本地存储上限（约 24MB），本次未能保存。请删除不用的白板后重试。");}
+      if(!_lsWarned){_lsWarned=1;toast("白板总容量已满（约 24MB），这次没能保存。删掉几块不用的白板再试。");}
       _lsFailAt=now;return;
     }
     /* 图片降采样，用 replacer 就地替换（不再深拷贝整棵板数据） */
@@ -18891,7 +19020,7 @@ function loadBoards(){
         S.boards.push({id:nid,name:(bd.name&&String(bd.name).trim())||"导入白板",created:Date.now(),updated:Date.now(),thumb:null,bg:bd.bg,grid:bd.grid,objs:(bd.objs||[]).map(o=>Object.assign({},o))});
         added++;
       });
-      if(added){ try{localStorage.setItem(LS_KEY,JSON.stringify(S.boards,serReplacer));}catch(e){} toast("已导入 "+added+" 个官方白板"); if(typeof renderBoards==="function") renderBoards(); }
+      if(added){ try{localStorage.setItem(LS_KEY,JSON.stringify(S.boards,serReplacer));}catch(e){} toast("已导入 "+added+" 块白板"); if(typeof renderBoards==="function") renderBoards(); }
     }
   }catch(e){}
 }
@@ -22295,7 +22424,7 @@ function addImageFromDataUrl(dataUrl,atWorld,label,forceW){
       toast(label||"图片已添加");
     });
   };
-  img.onerror=()=>toast("图片解码失败（剪贴板内容可能不是位图）");
+  img.onerror=()=>toast("粘贴失败：剪贴板里不是图片");
   img.src=dataUrl;
   return true;
 }
@@ -22549,7 +22678,7 @@ async function pdfThumb(doc,no,maxW){
   c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
   const g=c.getContext("2d");
   g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
-  await pdfWithTimeout(pg.render({canvasContext:g,viewport:vp}).promise,15000,"缩略图渲染超时");
+  await pdfWithTimeout(pg.render({canvasContext:g,viewport:vp}).promise,15000,"预览图生成超时");
   return c.toDataURL("image/jpeg",0.72);
 }
 function openPdfPicker(doc){
@@ -22576,7 +22705,7 @@ async function pdfPageToObj(no){
   const cv=document.createElement("canvas");
   cv.width=Math.max(1,Math.round(vp.width));cv.height=Math.max(1,Math.round(vp.height));
   const c2=cv.getContext("2d");
-  await pdfWithTimeout(pg.render({canvasContext:c2,viewport:vp}).promise,20000,"渲染超时");
+  await pdfWithTimeout(pg.render({canvasContext:c2,viewport:vp}).promise,20000,"PDF 页面打开超时");
   const dataUrl=await encodeCanvasAsync(cv,"image/png");
   const w=Math.min(700,cv.width),hh=Math.max(1,Math.round(cv.height*(w/cv.width)));
   return {w,h:hh,dataUrl};
@@ -22625,11 +22754,11 @@ function loadPdfJs(cb){
     if(!ok){
       /* 没有可用 worker：交给 pdf.js 走 workerSrc（它至少会抛明确错误，而不是挂住） */
       try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="js/pdf.worker.min.js";}catch(e){}
-      toast("PDF 组件不完整（解析引擎被截断），请重新安装最新版");
+      toast("PDF 组件不完整，请重新安装最新版");
     }
     cb();
   };
-  s.onerror=()=>{toast("PDF 解析库加载失败（js/pdf.min.js 缺失）");};
+  s.onerror=()=>{toast("PDF 组件缺失，请重新安装最新版");};
   document.head.appendChild(s);
 }
 /* 统一入口：菜单选择与拖拽都用这一条（1.4.31 之前拖 PDF 会被判成"不支持的文件类型"）。
@@ -22738,9 +22867,9 @@ $("#pdf-insert").addEventListener("click",async ()=>{
   if(!pdfDoc){toast("PDF 还没解析好，请重新选择文件");return;}
   const nos=pgPicked("pdf","#pdf-page",1);
   $("#modal-pdf").classList.remove("show");
-  toast(nos.length>1?("正在渲染 "+nos.length+" 页…"):("正在渲染第 "+nos[0]+" 页…"));
+  toast(nos.length>1?("正在插入 "+nos.length+" 页…"):("正在插入第 "+nos[0]+" 页…"));
   try{ await insertPdfPages(nos); }
-  catch(err){ toast("PDF 渲染失败："+(err&&err.message||err)); }
+  catch(err){ toast("PDF 插入失败："+(err&&err.message||err)); }
 });
 
 /* --- 官方 SlidePicker（DLL 符号：XfdBtnCntxtSlidePickerBmiGet / locsPptSlideParameterized）：PPT 幻灯片导入
@@ -25129,11 +25258,11 @@ async function copySelectionAsImage(){
     }
     c=cropToContent(c,Math.max(6,Math.round(6*scale)));
   }
-  catch(e){toast("渲染失败："+(e&&e.message||e));return;}
+  catch(e){toast("生成图片失败："+(e&&e.message||e));return;}
   /* 1.4.41：复制为图片的图最大可到 3000px —— 同步 toDataURL 那一下要 40~120ms。
      改异步编码后，主线程不再为 PNG 编码停住（用户看到的是"点完稍等"而不是"卡一下"）。 */
   const dataUrl=await encodeCanvasAsync(c,"image/png");
-  if(!dataUrl){toast("渲染失败：编码超时");return;}
+  if(!dataUrl){toast("生成图片失败：图片太大，超时了");return;}
   if(window.clipboardBridge&&window.clipboardBridge.writeImage){
     try{
       const r=await window.clipboardBridge.writeImage(dataUrl);
@@ -25360,7 +25489,7 @@ function ifxOpen(){
   if(!list.length){toast("先选中一张图片（对着图片右键也行），再点「图片清晰化」");return;}
   if(list.some(o=>!o.img||!o.imgLoaded)){list.forEach(o=>{try{ensureImg(o);}catch(e){}});}
   const src=list.every(o=>o.img&&o.imgLoaded)?ifxSourceCanvas(list):null;
-  if(!src){toast("图片还在解码，等一下再点");return;}
+  if(!src){toast("图片还在读取，稍等一下");return;}
   _ifx={open:true,list:list,srcCv:src,out:null,busy:false,again:false,pv:1200};
   $("#ifx-textwrap").style.display="none";
   if(!$("#ifx-flat").dataset.init){
@@ -25490,11 +25619,11 @@ function ocrCanvasOf(list){
   return {canvas:c,scale:sc};
 }
 function ocrErrHint(msg){
-  if(/script-missing/.test(msg))return "安装目录缺少 ocr.ps1（打包时漏了），重新安装一次即可。";
+  if(/script-missing/.test(msg))return "缺少文字识别组件，重新安装一次即可。";
   if(/no-engine/.test(msg))return "系统里没有可用的 OCR 语言包：Windows 设置 → 时间和语言 → 语言 → 中文(简体) → 语言选项 → 光学字符识别。";
   if(/image-too-small/.test(msg))return "图片太小了，先放大或重新截一张更大的图。";
-  if(/timeout/.test(msg))return "引擎超时了，等一下再试（第一次调用要起一个 PowerShell 进程）。";
-  if(/platform/.test(msg))return "离线 OCR 用的是 Windows 系统引擎，只在 Windows 上可用。";
+  if(/timeout/.test(msg))return "识别超时了，等一下再试（第一次识别会慢一点）。";
+  if(/platform/.test(msg))return "离线识别用的是 Windows 自带的引擎，只在 Windows 上可用。";
   return "换一张更清楚的截图通常就好了；手写字请用「文字笔」或公式识别。";
 }
 /* 1.4.92：面板是"图片清晰化"，识别文字只是其中一个按钮。
@@ -25506,7 +25635,7 @@ async function ocrSelection(){
   return ocrRunOnList(list);
 }
 async function ocrRunOnList(list){
-  if(!window.ocrBridge||!window.ocrBridge.recognize){toast("离线 OCR 只在桌面版可用（用的是 Windows 系统引擎）");return;}
+  if(!window.ocrBridge||!window.ocrBridge.recognize){toast("离线识别只在桌面版可用（用的是 Windows 自带引擎）");return;}
   /* 图片没解码完就渲染 = 一块空白。ensureImg 是异步的，给它一点时间。 */
   if(list.some(o=>!o.img||!o.imgLoaded)){
     list.forEach(o=>{try{ensureImg(o);}catch(e){}});
@@ -25515,7 +25644,7 @@ async function ocrRunOnList(list){
   const t0=performance.now();
   let pack=null;
   try{pack=ocrCanvasOf(list);}catch(e){}
-  if(!pack||!pack.canvas.width){toast("选区渲染失败，换一张图试试");return;}
+  if(!pack||!pack.canvas.width){toast("没能生成，换一张图试试");return;}
   $("#ifx-textwrap").style.display="";
   $("#ocr-text").value="";
   $("#ocr-meta").textContent="正在识别…（Windows 本地 OCR，首次约 1 秒）";
@@ -25659,7 +25788,7 @@ $("#modal-imgfix").addEventListener("click",e=>{
 function exportPNG(range,res){
   const c=renderPNGCanvas(range,res);
   /* 分辨率被画布上限压下来了 → 必须告诉用户实际导出多大，否则会以为"设置没生效" */
-  if(S._expClamped)toast("分辨率已按画布上限调整为 "+Math.max(c.width,c.height)+"px（再大浏览器画不出像素）");
+  if(S._expClamped)toast("分辨率已按画布上限调整为 "+Math.max(c.width,c.height)+"px（再大就画不出来了）");
   c.toBlob(bl=>{
     if(window.saveFileBridge){
       const fr=new FileReader();
@@ -26436,7 +26565,7 @@ const CMDS=[
   {g:"编辑",t:"重做",k:"Ctrl+Y",kw:"redo 恢复",run:()=>redo()},
   {g:"编辑",t:"复制选中",k:"Ctrl+C",kw:"复制 copy",run:()=>{ if(!S.sel.length){toast("先选中要复制的内容");return;} S.clip=cloneObjsForClip(S.sel); toast("已复制 "+S.sel.length+" 个对象"); }},
   {g:"编辑",t:"复制为图片（透明底 PNG）",kw:"复制 图片 png 截图 抠图 粘贴",run:()=>{ if(!S.sel.length){toast("先选中要复制的内容");return;} copySelectionAsImage(); }},
-  {g:"编辑",t:"整段手写转文字（官方 InkAnalysis 行/段分组）",kw:"手写 转文字 识别 文字笔 段落 行 整段 ink text 转换",run:()=>{ inkToText(); }},
+  {g:"编辑",t:"整段手写转文字",kw:"手写 转文字 识别 文字笔 段落 行 整段 ink text 转换",run:()=>{ inkToText(); }},
   {g:"编辑",t:"图片清晰化（变清晰、去阴影、加深、黑白）",kw:"图片 清晰 锐化 去阴影 扫描 增强 修图 识别文字 ocr 试卷 拍照",run:()=>ifxOpen()},
   {g:"编辑",t:"删除选中",k:"Delete",kw:"删除 delete 移除",run:()=>{ if(!S.sel.length){toast("先选中要删除的内容");return;} document.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true})); }},
 
@@ -26461,7 +26590,7 @@ const CMDS=[
   {g:"设置",t:"切换：笔写字时忽略手指（掌拒）",kw:"笔 掌拒 手掌 palm",run:()=>srToggle("sr-palmreject")},
   {g:"设置",t:"切换：手掌擦除（掌压屏即擦）",kw:"手掌擦除 掌擦 palm erase",run:()=>srToggle("sr-palmerase")},
   {g:"设置",t:"开关：长按 0.6 秒弹出右键菜单",kw:"长按 右键 菜单 longpress 0.6",run:()=>srToggle("sr-longpress")},
-  {g:"设置",t:"开关：缩放时用 GPU 过渡层（过渡期也清晰）",kw:"缩放 清晰 模糊 GPU 过渡层 glx 卡",run:()=>srToggle("sr-glx")},
+  {g:"设置",t:"开关：缩放时保持清晰",kw:"缩放 清晰 模糊 过渡 卡顿",run:()=>srToggle("sr-glx")},
   {g:"设置",t:"切换：低延迟画布",kw:"延迟 跟手 lowlat",run:()=>srToggle("sr-lowlat")},
 
   {g:"帮助",t:"软件使用说明",kw:"帮助 说明 教程 入门 help guide",run:()=>{ welcomeOpen(true); }},
@@ -26609,7 +26738,7 @@ const WL_PAGES=[
   {title:"几个人一起写，换设备接着写",items:[
     {ic:WL_IC.users,t:"协作：输入房间号就连上",d:"顶栏「协作」→ 填用户名 →「开房间」，把 6 位号发给对方。同一个 Wi-Fi 直连，不同网络自动走公网；有人掉线不会丢内容。"},
     {ic:WL_IC.cloud,t:"云盘：三端同一批白板",d:"右上角头像接自己的网盘（123 云盘或任意 WebDAV）。Windows、安卓、iPad 登同一个网盘就看到同一批板。"},
-    {ic:WL_IC.gear,t:"默认只存本机",d:"不登录、不联网也能用全部本地功能。只有你开协作或接网盘时才走网络；删掉的白板不会被云端顺带删。"}
+    {ic:WL_IC.gear,t:"默认只存这台设备",d:"不登录、不联网也能用全部本地功能。只有你开协作或接网盘时才走网络；删掉的白板不会被云端顺带删。"}
   ]}
 ];
 let _wlIdx=0;
@@ -26687,7 +26816,7 @@ async function updCheck(silent){
         :c==="not-configured"?"未配置更新地址"
         :c==="no-tag"?"发布信息异常"
         :c==="http-404"?"仓库里还没有正式版本"
-        :/^http-\d+$/.test(c)?"服务器返回 "+c.slice(5)
+        :/^http-\d+$/.test(c)?"服务器出错（"+c.slice(5)+"）"
         :"网络不可用";
       toast("检查更新失败："+why);
     }
@@ -26832,7 +26961,7 @@ $("#ctx-menu").addEventListener("click",e=>{
   else if(a==="dash"){
     const anyDash=S.sel.some(o=>o.type==="shape"&&o.lineStyle===2);
     commit(()=>{S.sel.forEach(o=>{if(o.type==="shape")o.lineStyle=anyDash?0:2;});});
-    draw();toast(anyDash?"已改为实线":"已改为虚线（官方 lineStyle:2）");
+    draw();toast(anyDash?"已改为实线":"已改为虚线");
   }
   else if(a==="copy"){S.clip=cloneObjsForClip(S.sel);toast("已复制 "+(S.clip||[]).length+" 个对象");}
   else if(a==="copy-image"){copySelectionAsImage();}
@@ -27082,24 +27211,21 @@ function updateRenderBadge(){
   const rn=p.renderer||"";
   /* 绿色 = 硬件光栅化在工作；橙色 = 整机走了软件光栅化（真问题） */
   if(p.software){
-    b.textContent="Canvas 2D·软件渲染(SwiftShader)";
+    b.textContent="软件渲染 · 较慢";
     b.style.background="var(--g-a2)";b.style.color="var(--g-accent-ink)";b.style.border="1px solid var(--g-a5)";
-    b.title="当前整机未启用硬件加速，Canvas 2D 已退化为 CPU 软件光栅化。\n"+
-      "请在 Windows 设置→系统→显示→图形 中将 ZCL Whiteboard 设为“高性能”，或更新显卡驱动。\n"+
-      "检测到的渲染器："+(rn||"未知");
+    b.title="这台电脑没用上显卡加速，画面会明显更慢。\n"+
+      "可以在 Windows 设置 → 系统 → 显示 → 图形 里把 ZCL Whiteboard 设为“高性能”，或更新显卡驱动。";
   }else{
     const sn=gpuShortName(rn);
-    b.textContent="Canvas 2D"+(sn?" · "+sn:" · GPU 光栅化");
+    b.textContent="GPU 加速"+(sn?" · "+sn:"");
     /* 1.4.127：颜色交给主题层，别在这里写死 —— 内联样式的权重压过 CSS，
        写死就等于"亮色主题下这块徽标永远是一颗深色药丸"。 */
     b.style.background="var(--g-badge)";b.style.color="var(--g-t1)";b.style.border="1px solid var(--g-edge)";
-    b.title="渲染路径：Canvas 2D（矢量路径 + 贝塞尔轮廓，逐像素解析抗锯齿）\n"+
-      "光栅化后端：GPU — "+(rn||"未取到型号")+"\n"+
-      "（Chromium 的 Canvas2D 由 Skia 在 GPU 上光栅化；自研 WebGL 图片层已从 1.4.5 起退出绘制）";
+    b.title="画面由显卡加速绘制"+(rn?"（"+rn+"）":"")+"。";
   }
   /* 设置栏里的只读说明同步成真实型号 */
   const el=document.getElementById("sr-engine-label");
-  if(el)el.textContent="渲染引擎：Canvas 2D（Skia GPU 光栅化）"+((!p.software&&rn)?" · "+gpuShortName(rn):"");
+  if(el)el.textContent=(p.software?"图形加速：未启用（较慢）":"图形加速：已启用")+((!p.software&&rn)?" · "+gpuShortName(rn):"");
   reportGpuToMain();
 }
 /* GPU 实际型号上报（启动日志证据）+ 核显检测弹窗引导（2026-10-31）：
@@ -27167,7 +27293,7 @@ function srToggle(id){
       }
     }catch(e){}
     try{savePenPrefs();}catch(e){}
-    toast(on?"已开启：缩放过渡期用 GPU 出清晰画面":"已关闭：缩放时退回拉伸旧位图（1.4.46 行为）");
+    toast(on?"已开启：缩放时画面保持清晰":"已关闭：缩放过程中会短暂变糊");
     return;
   }
   /* 长按右键菜单（1.4.34）：设置栏开关与右键菜单里的同名项是同一个状态，必须一起更新；
@@ -27202,7 +27328,7 @@ function srToggle(id){
      用户会觉得"我明明开了怎么又关了"。itv:2 那个标记继续保留，只控制"是否信任存量值"。 */
   if(key==="inkTrailOn"){
     try{savePenPrefs();}catch(e){}
-    toast(on?"已开启：抬笔前那一小段交给系统合成器（末端会略钝）":"已关闭：完全由本软件绘制（笔锋更准）");
+    toast(on?"已开启：笔迹出现更快，笔尾会略钝":"已关闭：笔锋更准，代价是略慢一点");
     return;
   }
   if(key==="uiAnimOn"){document.body.classList.toggle("noanim",!on);}
@@ -27423,13 +27549,13 @@ document.querySelectorAll("#settings-rail .sr-item[data-sr]").forEach(it=>{
     else if(a==="a11y"){scanA11y();$("#settings-rail").classList.remove("show");$("#modal-a11y").classList.add("show");}
     else if(a==="feedback")toast("反馈：请到 GitHub 仓库 Tim-Zhan/zcl-whiteboard 的 Issues 留言。");
     else if(a==="help"){$("#settings-rail").classList.remove("show");$("#modal-help").classList.add("show");}
-    else if(a==="privacy")toast("隐私：白板默认只存本机；接网盘才同步到你自己的网盘，协作只传笔迹与对象数据。");
+    else if(a==="privacy")toast("隐私：白板默认只保存在这台设备上；接网盘才同步到你自己的网盘，协作只传笔迹与对象数据。");
     else if(a==="checkupdate"){updCheck(false);}
     else if(a==="about"){
       /* 1.4.146：版本号从主进程取（app.getVersion），不再在页面里写死 */
       let v="";
       try{v=window.updBridge?window.updBridge.version():"";}catch(e){}
-      toast("ZCL Whiteboard"+(v?" v"+v:"")+" · © 2026 ZCL · 白板默认存本机，可接自己的网盘同步。");
+      toast("ZCL Whiteboard"+(v?" v"+v:"")+" · © 2026 ZCL · 白板默认保存在这台设备上，可接自己的网盘同步。");
     }
     else if(a==="hotkey-reset-all"){
       /* 只有用户明确点它才清空 —— 默认表在 HK_DEFS 里，清空 = 全部回落默认。
@@ -27975,7 +28101,7 @@ function fsPaint(on){
   btn.title=on?"退出全屏（F11 / Esc）":"全屏显示（挡住任务栏，F11）";
 }
 function fsSet(on){
-  if(!window.winBridge){toast("全屏组件未就绪");return;}
+  if(!window.winBridge){toast("全屏还没准备好，请稍后再试");return;}
   window.winBridge.setFullscreen(!!on).then(r=>{
     if(r&&r.ok){fsPaint(r.full);try{localStorage.setItem("wb.fullscreen",r.full?"1":"0");}catch(e){}}
     else toast("全屏切换失败："+((r&&r.error)||"未知原因"));
@@ -28015,7 +28141,7 @@ function plotBarApply(){
 }
 if($("#plot-btn"))$("#plot-btn").addEventListener("click",async e=>{
   e.stopPropagation();
-  if(!window.plotBridge){toast("绘制器组件未就绪");return;}
+  if(!window.plotBridge){toast("绘制器还没准备好，请稍后再试");return;}
   const r=await window.plotBridge.open();
   if(!r||!r.ok)toast("绘制器打开失败："+((r&&r.error)||"未知原因"));
 });
@@ -28467,10 +28593,10 @@ $("#exp-wechat").onclick=async()=>{
   }
   $("#modal-export").classList.remove("show");
   let c=null;
-  try{ c=renderPNGCanvas(range,res); }catch(e){ toast("渲染失败："+(e&&e.message||e)); return; }
+  try{ c=renderPNGCanvas(range,res); }catch(e){ toast("生成图片失败："+(e&&e.message||e)); return; }
   if(S._expClamped)toast("分辨率已按画布上限调整为 "+Math.max(c.width,c.height)+"px");
   const dataUrl=await encodeCanvasAsync(c,"image/png");
-  if(!dataUrl){toast("渲染失败：编码超时");return;}
+  if(!dataUrl){toast("生成图片失败：图片太大，超时了");return;}
   let r=null;
   toast("正在生成图片并唤起微信…");
   try{ r=await window.wechatBridge.shareImage(dataUrl); }
@@ -28707,7 +28833,7 @@ document.addEventListener("keydown",e=>{
     else if(hkIs("edit.imgfix",e)){e.preventDefault();try{ifxOpen();}catch(err){}}
     else if(hkIs("edit.inktext",e)){e.preventDefault();try{inkToText();}catch(err){}}
     else if(hkIs("tool.calc",e)){e.preventDefault();try{calcPopOpen();}catch(err){}}
-    else if(hkIs("tool.plot",e)){e.preventDefault();if(window.plotBridge)window.plotBridge.open();else toast("绘制器组件未就绪");}
+    else if(hkIs("tool.plot",e)){e.preventDefault();if(window.plotBridge)window.plotBridge.open();else toast("绘制器还没准备好，请稍后再试");}
     else if(hkIs("view.settings",e)){e.preventDefault();$("#settings-rail").classList.add("show");}
     else if(hkIs("view.fit",e)){e.preventDefault();fitView();}
     else if(hkIs("view.map",e)){e.preventDefault();const _cm=$("#cnav-btn");if(_cm)_cm.click();}

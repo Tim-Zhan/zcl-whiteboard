@@ -182,3 +182,49 @@ html.wb-ios [contenteditable="true"], html.wb-ios .board-name {
 html.wb-ios input, html.wb-ios textarea, html.wb-ios select { font-size: 16px !important; }
 html.wb-ios .board-name { font-size: 16px; }
 
+
+/* ══════════════ ⑥ 长卡片必须能滚到底（1.4.175）══════════════════════════
+   症状（iPhone 实测）：打开「云盘同步」，123 账号那一屏有账号、密码、两个按钮、
+   风控提示、WebDAV 整段 —— 比屏幕高，底部按钮被裁掉，手指往上滑整页不动。
+   两个独立原因，都得治：
+
+     ① `#wbcloud-p` 是 position:fixed + 318px 宽，**没有 max-height 也没有 overflow**
+        ⇒ 溢出屏幕的那截既不在文档流里，也没有自己的滚动容器，等于永久看不见。
+
+     ② `.modal-bg` 基础样式是 align-items:flex-start（能滚），但 `#modal-cloud`
+       把它改成了 center。flex 居中的元素一旦高于容器，上溢部分会跑到滚动原点
+       之上 —— 滚动条到顶也够不着，这是 flex 布局的老坑。
+
+   都只在窄屏 / 触屏生效：桌面上 #wbcloud-p 就 318px 宽、内容放得下，
+   给个 max-height 只是为了小窗口时不出事；modal-bg 的居中在桌面上看着更舒服。 */
+html.wb-web #plot-bar { display: none !important; }   /* 理由见 wbweb.js 的 plot 能力探测 */
+
+/* ① 网页版云盘面板：限高 + 自己滚，滚动不外溢到白板 */
+html.wb-web #wbcloud-p {
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+@media (max-width: 560px), (pointer: coarse) {
+  html.wb-web #wbcloud-p {
+    left: 8px; right: 8px; width: auto; max-width: none;
+    top: calc(env(safe-area-inset-top, 0px) + 54px);
+    max-height: calc(100dvh - 62px - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ② 弹窗容器：窄屏统一顶部对齐 + 四周留白，让长内容把容器撑出滚动条 */
+@media (max-width: 820px), (pointer: coarse) {
+  html.wb-web .modal-bg {
+    align-items: flex-start !important;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px
+             calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  /* 卡片别再按 440px 硬撑，屏幕多宽就多宽（两侧 10px 由上面 padding 让出来） */
+  html.wb-web .modal-bg > .modal,
+  html.wb-web .modal-bg > .ms-card { max-width: 100%; }
+}
+

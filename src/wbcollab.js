@@ -262,6 +262,18 @@
   }
   function isDead(c) { return !!(c && deadCids.has(c)); }
 
+  /* 远端"内容正在变"的时间戳（1.4.173）。
+     白板的 draw() 里有一条分流：内容变了、视图没变 ⇒ 先用 1/3 分辨率粗底图铺满、
+     再逐带切清晰，观感是"糊一下再清晰"。本地书写/拖动/擦除都各有各的守卫把它挡住，
+     但**接收端**一个都不命中（dragMode 空、S.drawing 空），于是对方每落一笔，
+     本机就糊一次。实测（check-collab-move：120 条线的板）远端落笔 6 次 → band 6 次，
+     full/band 交替，正是用户报的"他每画一笔我这边就糊一下"。
+     这里只写一个全局数值，白板那边在分流条件里读一次；没连协作时恒为 0，零开销。 */
+  var REMOTE_MOVE_MS = 900;
+  function markRemoteMotion() {
+    try { window.__wbRemoteInk = (window.performance ? performance.now() : Date.now()) + REMOTE_MOVE_MS; } catch (e) { }
+  }
+
   /* cid → 已经发出去的 eraseMask 长度（增量通道的游标）。 */
   /* 发端记录"已经发到第几个圆盘"（从这里往后是增量）。
      ⚠ 它只是【乐观游标】：中继是 QoS0，中间丢一包不会有人补。
@@ -557,6 +569,40 @@
 
   /* ────────────────────────── 广播 ────────────────────────── */
   var sendQ = [], sendTimer = 0;
+  /* 已发出但还没被确认的 ops 包（1.4.173）。
+     中继走公共 broker 的 QoS0，WebRTC 的 send 也可能因为包太大抛异常；以前丢一包
+     就永远丢了 —— 因为差异基线在发完那一刻已经前进，"下一次 commit 会补"根本不成立
+     （下一次改动只包含下一次的差异）。
+     用户报的「套索把一堆东西拖走，对方还在原地，只有我导入一张图（触发全量）才对上」
+     就是丢了这一包 upd。带序号 + 对端 ack + 1.3 秒未确认重发（最多 3 次），
+     代价只有每包多一个整数。 */
+  var opsSeq = 0, opsOut = new Map(), OPS_RETX_MS = 1300, OPS_RETX_MAX = 3;
+
+  function opsTrack(seq, msg) {
+    opsOut.set(seq, { m: msg, at: Date.now(), n: 0 });
+    /* 只留最近 24 包：一次拖动可能连发几十包，全留着纯属占内存 */
+    if (opsOut.size > 24) {
+      var it = opsOut.keys();
+      while (opsOut.size > 24) { var r = it.next(); if (r.done) break; opsOut.delete(r.value); }
+    }
+  }
+  function opsAck(n) {
+    var kill = [];
+    opsOut.forEach(function (v, k) { if (k <= n) kill.push(k); });
+    for (var i = 0; i < kill.length; i++) opsOut.delete(kill[i]);
+  }
+  function opsRetx() {
+    if (!ST.role || !ST.connected || !opsOut.size) return;
+    var now = Date.now();
+    opsOut.forEach(function (v, k) {
+      if (v.n >= OPS_RETX_MAX || now - v.at < OPS_RETX_MS) return;
+      /* 带遮罩增量的包不重传：遮罩是"游标 + 追加"，它有自己的反熵（edg / emreq），
+         重传只会跟更新的包打架。丢的是几何（upd）才需要重传。 */
+      if (v.m && v.m.masks) { opsOut.delete(k); return; }
+      v.n++; v.at = now;
+      try { post(v.m); } catch (e) { }
+    });
+  }
   /* 出口只有这里，按优先级挑一条能用的：
        ① WebRTC DataChannel（跨网直连，最快）
        ② 主进程 TCP（同一 Wi-Fi，最快且不碰公网）
@@ -646,7 +692,9 @@
         lastOpsBytes = wire.length;
         lastOpsHadMask = wire.indexOf('"eraseMask"') >= 0;
       } catch (e2) { lastOpsBytes = 0; lastOpsHadMask = false; }
+      merged.seq = ++opsSeq;
       post(merged);
+      opsTrack(merged.seq, merged);
       sendMissingImages(merged.add);
       sendMissingImages(merged.upd);
     }, win);
@@ -980,6 +1028,8 @@
           if (isDead(u.__cid)) continue;
           var t = byCid.get(u.__cid);
           if (!t) { continue; }
+          /* 正式坐标到了：把「拖动预览偏移」撤掉，否则 预览位移 + 新坐标 = 双倍位移 */
+          try { delete t.moveX; delete t.moveY; delete t.mx; delete t.my; } catch (e3) { }
           for (k in u) {
             if (!Object.prototype.hasOwnProperty.call(u, k) || k === "__cid") continue;
             if (k.charAt(0) === "_") continue;
@@ -1006,6 +1056,7 @@
               ex[k3] = p[k3];
             }
             liveRemote.delete(ex);
+            try { delete ex.moveX; delete ex.moveY; delete ex.mx; delete ex.my; } catch (e6) { }
             try { delete ex._live; delete ex._liveP; } catch (e2) { }
             ex._inkPath = null; ex._inkKey = null; ex._ssegs = null; ex._ssegsKey = null;
             if (p.__imgH) wantImage(p.__cid, p.__imgH);
@@ -1047,12 +1098,16 @@
              本地更短时直接把圆盘往后追加 —— 中间丢一包就会整体错位，
              画出来是【错位的缺口】（用户看到的"擦不干净/残线"有一半是这个）。
              对不上就宁可不要：请对方从我的长度重发，靠反熵对账收敛。 */
+          var tail = mk.disks || [];
+          /* 1.4.173：重传/乱序的幂等闸门 —— 本包内容本地已经有了就直接跳过。
+             没有这一句，下面"截断到 from"会把后来居上的圆盘砍掉：
+             ops 现在会重发（见 opsRetx），晚到的旧包必须无害。 */
+          if (cur.length >= mk.from + tail.length) continue;
           if (cur.length < mk.from) {
             post({ t: "emreq", cid: mk.cid, from: cur.length });
             continue;
           }
           if (cur.length > mk.from) cur.length = mk.from;
-          var tail = mk.disks || [];
           for (var ti = 0; ti < tail.length; ti++) cur.push(tail[ti]);
           tob._emKey = null; tob._emBox = null; tob._emBoxKey = null;
           tob._inkPath = null; tob._inkKey = null;
@@ -1062,6 +1117,7 @@
         /* 1.0.14：让本机像"自己在擦"一样走局部重绘（见 markRemoteErase 的注释） */
         if (_mObjs.length) markRemoteErase(_mObjs);
       }
+      if ((msg.add && msg.add.length) || (msg.upd && msg.upd.length) || (msg.del && msg.del.length)) markRemoteMotion();
       scheduleRepaint();
     } catch (e) {
       log("应用远端改动失败：" + e.message);
@@ -1436,6 +1492,14 @@
       case "ops":
         if (!ST.connected) ST.connected = true;
         applyOps(msg);
+        /* 回执：告诉发端"这一包我收到了"（它据此停掉重发） */
+        if (msg.seq) { try { post({ t: "ack", n: msg.seq }); } catch (e) { } }
+        break;
+      case "ack":
+        opsAck(msg.n | 0);
+        break;
+      case "mv":
+        applyMv(msg);
         break;
       case "img":
         onImgChunk(msg);
@@ -1899,6 +1963,40 @@
   }
 
   /* ────────────────────────── hook commit ────────────────────────── */
+  /* 拖动/重传的节拍器：30ms 一次只读两个全局变量（dragMode / S.sel），
+     没拖动时立刻返回 —— 比在 pointermove 里挂钩子安全（主脚本的 pointer 路径是红线）。 */
+  var mvTimer = 0, mvSig = "", mvAt = 0;
+  function mvTick() {
+    try { opsRetx(); } catch (e0) { }
+    if (!ST.role || !ST.connected) return;
+    var dm = null, sel = null;
+    try {
+      dm = (typeof dragMode !== "undefined") ? dragMode : null;
+      sel = (typeof S !== "undefined" && S) ? S.sel : null;
+    } catch (e) { return; }
+    var on = dm === "move" && sel && sel.length;
+    var cids = [], dx = 0, dy = 0, i;
+    if (on) {
+      for (i = 0; i < sel.length; i++) {
+        var o = sel[i];
+        if (!o || o.locked) continue;
+        var x = (o.type === "stroke" ? (o.moveX || 0) : (o.mx || 0));
+        var y = (o.type === "stroke" ? (o.moveY || 0) : (o.my || 0));
+        if (!cids.length) { dx = x; dy = y; }
+        cids.push(cidOf(o));
+      }
+      if (!cids.length) on = false;
+    }
+    var sig = on ? (cids.length + ":" + Math.round(dx) + "," + Math.round(dy)) : "off";
+    var now = Date.now();
+    if (sig === mvSig) return;
+    /* 33ms ≈ 30fps：拖动是"看一眼"的信息，没必要跟着 160fps 的笔画通道抢带宽 */
+    if (on && now - mvAt < 30) return;
+    mvSig = sig; mvAt = now;
+    if (on) post({ t: "mv", c: cids, dx: dx, dy: dy });
+    else post({ t: "mv", off: 1 });
+  }
+
   function hook() {
     if (ST.ready) return true;
     if (typeof commit !== "function" || typeof S === "undefined" || !S || !S.objs) return false;
@@ -1918,6 +2016,7 @@
       return r;
     };
     ST.ready = true;
+    if (!mvTimer) mvTimer = setInterval(mvTick, 30);
     gateUndo();               /* 协作期关掉撤销/重做（见 gateUndo 上方注释） */
     startEraseWatch();
     return true;
@@ -1980,6 +2079,39 @@
     if (ecEl) ecEl.style.display = "none";
     if (ecT) { clearTimeout(ecT); ecT = 0; }
   }
+  /* ══════════════ 套索拖动中的实时位移（1.4.173）══════════════
+     本地拖动走的是 `o.moveX/moveY`（笔画）或 `o.mx/my`（其它）这套**渲染期偏移**，
+     对象自己的 x/points 一个字节都不动 —— 所以拖动全程一条 ops 都发不出去，
+     对端只能等松手那一包。用户看到的"我这边拖走了、对方还在原地"就是这 3 秒。
+     这里把偏移本身播出去（30Hz，几十字节），对端套用同一套字段：
+     渲染器本来就支持它们，等于白捡一套跟手预览；松手后 commit 的 upd 到了，
+     applyOps 会把偏移删掉，位置以正式坐标为准（不会叠加）。 */
+  function applyMv(m) {
+    if (!m || !S || !S.objs) return;
+    var i, o, n = 0;
+    if (m.off) {
+      for (i = 0; i < S.objs.length; i++) {
+        o = S.objs[i];
+        if (!o) continue;
+        if (o.mx || o.my || o.moveX || o.moveY) {
+          delete o.mx; delete o.my; delete o.moveX; delete o.moveY; n++;
+        }
+      }
+    } else {
+      var cids = m.c || [], dx = +m.dx || 0, dy = +m.dy || 0;
+      for (i = 0; i < cids.length; i++) {
+        o = objByCid(cids[i]);
+        if (!o || o.locked) continue;
+        if (o.type === "stroke") { o.moveX = dx; o.moveY = dy; }
+        else { o.mx = dx; o.my = dy; }
+        n++;
+      }
+    }
+    if (!n) return;
+    markRemoteMotion();
+    try { invalidateScene(); bumpScene(); scheduleRepaint(); } catch (e) { }
+  }
+
   function applyEcur(m) {
     if (!m) return;
     if (!m.on) { ecHide(); return; }

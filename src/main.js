@@ -340,14 +340,14 @@ const BACKUP_SUBDIR = "ZCL-Whiteboard-Backup";
 const BACKUP_README = [
   "ZCL Whiteboard 备份文件夹",
   "",
-  "这是【备份】，不是应用的数据目录 —— 应用照常把数据存在自己的用户数据目录里。",
+  "这是【备份】，不是程序自己的数据文件夹 —— 程序照常把数据存在它自己的文件夹里。",
   "",
   "· boards\\  每块白板一个 .json（含图片本体，可单独拷走）",
   "· manifest.json  索引：白板 ID / 名称 / 修改时间",
   "",
   "删除应用里的白板不会删掉这里的文件（这正是备份的意义）。",
   "换电脑或重装后：打开 ZCL Whiteboard → 主页面右上角「设置」→「选择文件夹」，",
-  "选中本文件夹的上一级目录即可自动把这里的白板导回画廊。"
+  "选中这个文件夹的上一级，就能把这里的白板导回画廊。"
 ].join("\r\n");
 
 function backupRootOf(dir) {
@@ -1295,7 +1295,7 @@ const CLOUD_CHANNELS = [
     hostRe: /(^|\.)(123pan\.(com|cn)|123278\.com)$/i,
     /* 令牌在页面的 localStorage 里，键名两个都试（网页端历史版本用过两个名字） */
     tokenKeys: ["authorToken", "accessToken"],
-    ready: true, note: "已验证：登录后自动接上，增量备份、云端回收站、按需下载全通"
+    ready: true, note: "登录后自动接上，只传改动过的白板"
   },
   {
     id: "baidu", name: "百度网盘", short: "百",
@@ -1303,7 +1303,7 @@ const CLOUD_CHANNELS = [
     partition: "persist:baidupan",
     hostRe: /(^|\.)(baidu\.com|baidupcs\.com|baidubce\.com)$/i,
     tokenKeys: ["access_token"],
-    ready: false, note: "待联调：需要登录一次，确认令牌位置与上传三步的参数"
+    ready: false, note: "暂未开放"
   },
   {
     id: "aliyun", name: "阿里云盘", short: "阿",
@@ -1312,7 +1312,7 @@ const CLOUD_CHANNELS = [
     hostRe: /(^|\.)(aliyundrive\.com|aliyundrive\.net|alipan\.com|aliyuncs\.com)$/i,
     /* 凭据是 localStorage["token"] 里的一坨 JSON（access/refresh/drive_id），不是单个字符串 */
     tokenKeys: ["token"], tokenJson: true,
-    ready: true, note: "已验证：登录后自动接上，增量备份、云端回收站、按需下载全通"
+    ready: true, note: "登录后自动接上，只传改动过的白板"
   },
   {
     id: "quark", name: "夸克网盘", short: "夸",
@@ -1322,14 +1322,14 @@ const CLOUD_CHANNELS = [
     /* 凭据是 Cookie，不是 localStorage —— 由 quarkReadCookie 从 partition 的 session 里取
        __puus + __pus 两枚（后者是 HttpOnly，页面脚本读不到，只能走 session API）。 */
     tokenKeys: [],
-    ready: true, note: "已验证：登录后自动接上，增量备份、云端回收站、按需下载全通"
+    ready: true, note: "登录后自动接上，只传改动过的白板"
   },
   {
     id: "dav", name: "WebDAV（坚果云 / 群晖 / Nextcloud）", short: "W",
     loginUrl: "", partition: "",
     hostRe: /$^/,
     tokenKeys: [],
-    ready: true, note: "标准协议：填地址 + 账号 + 应用密码即可"
+    ready: true, note: "填地址 + 账号 + 应用密码即可"
   }
 ];
 function cloudChannel(id) {
@@ -5694,10 +5694,10 @@ async function _calcLaunchInner(key) {
   const res = { ok: false, keep: "", hidden: 0, total: 0, error: "", model: "" };
   try {
     const src = calcSrcDir();
-    if (!src) { res.error = "计算器组件缺失（安装包内找不到 casio 目录）"; return res; }
+    if (!src) { res.error = "计算器组件缺失，请重新安装"; return res; }
     const model = CASIO_MODELS[key] || CASIO_MODELS.x;
     const dir = calcWorkDir();
-    if (!dir) { res.error = "计算器工作目录不可用"; return res; }
+    if (!dir) { res.error = "计算器无法启动（文件夹不可用）"; return res; }
     /* 只允许一个实例：换型号 = 先关旧的再起新的 */
     if (calcAlive()) {
       try { process.kill(calcPid); } catch (e) { }
@@ -5725,12 +5725,12 @@ async function _calcLaunchInner(key) {
       else {
         /* 进程起来了但没找到 fx-991 标题 → 如实回报（这时窗口是全部隐藏的，
            用户什么也看不到，得让他知道"起了但没认出来"）。 */
-        res.error = "计算器已启动，但没找到标题以 fx-991 开头的窗口，窗口已全部隐藏";
+        res.error = "计算器起来了，但窗口没出现（已自动隐藏，请重新打开）";
         res.ok = true;
       }
       if (!calcPid) { res.error = "计算器进程启动失败"; res.ok = false; }
     } else {
-      res.error = seg[0] === "spawnfail" ? "计算器进程启动失败（CreateProcess 失败）" : "等待计算器窗口超时";
+      res.error = seg[0] === "spawnfail" ? "计算器启动失败" : "等待计算器窗口超时";
       res.ok = calcAlive();
     }
     return res;
