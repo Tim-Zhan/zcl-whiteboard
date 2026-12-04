@@ -5,7 +5,7 @@
 **永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iPad 四端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
-[![Android](https://img.shields.io/badge/Android-1.0.23%20APK-3DDC84?style=flat-square)](#开始用)
+[![Android](https://img.shields.io/badge/Android-1.0.24%20APK-3DDC84?style=flat-square)](#开始用)
 [![Web](https://img.shields.io/badge/网页版-浏览器直接开-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
 [![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
@@ -148,6 +148,7 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 - **同源页面**：Android 版、网页版和 Windows 版共用同一份 `Whiteboard.html` 与原生桥接口，不是缩水重做。手写、擦除、套索、识别、计算器、函数绘制器都与桌面一致——函数绘制器桌面是独立窗口，安卓是同一份 `plot.html` 装进全屏浮层（竖屏改上下排，键盘换成 35 键函数键盘），画好一样能一键插回白板。网页版少了依赖本机能力的那几项，见下。
 - **同一颗计算器**：桌面与安卓跑同一颗卡西欧真固件（同源内核编译成 WebAssembly），对比度补丁相同，不是 JS 仿制界面。
 - **同一套云**：**123 云盘（内置登录）** 与 **任意 WebDAV**（坚果云 / 群晖 / Nextcloud 等）四端通用；目录结构 `ZCL-Whiteboard-Backup/{manifest.json, boards/<id>.json, thumbs/}`、内容指纹、历史版本、回收站同口径 —— 所以四端登同一个网盘就是同一批白板。阿里云盘、夸克、百度的登录入口已留，文件接口尚未联调（用不了就先选 123 或 WebDAV）。
+- **云端清单只在你要的时候才读**：打开软件、进画廊、备份完，都不会去云端拉列表，用的是本机存的那一份（上次看到几块云白，这次就是几块）。想看别的设备新传的板，点一下「刷新云端列表」—— 读一次、存本地，内容变了界面才会动。原因很实际：一次清单=几十条请求（清单 + 目录 + 回收站 + 每块板一张缩略图），按老做法天天开软件，光「看」就能把网盘的日下载额度吃光。
 - **同一房间号**：四端走同一套传输层 —— 同一 Wi-Fi 走局域网直连，不同网络走加密点对点（WebRTC DataChannel），打不通自动转中继。
 - **打开即备份**：Windows 在退出或托盘触发时备份（10 分钟去重）；Android 没有可靠退出时机，改为启动后与回前台时触发（同样 10 分钟去重）。
 
@@ -157,9 +158,9 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 ## 开始用
 
-**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.173.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
+**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.174.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
 
-**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.23-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
+**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.24-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
 
 **网页版 —— 浏览器直接开**
 
@@ -351,6 +352,6 @@ local-first whiteboard · real-time collaboration
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.173 / Android 1.0.23 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
+<sub>Developed by ZCL · 版本 1.4.174 / Android 1.0.24 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
 
 </div>
