@@ -5,7 +5,7 @@
 **永久免费 · 实时无限画布 · 多人协作 · Windows / Android / 浏览器 / iPad 四端同步 · 无需登录**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)](#开始用)
-[![Android](https://img.shields.io/badge/Android-1.0.24%20APK-3DDC84?style=flat-square)](#开始用)
+[![Android](https://img.shields.io/badge/Android-1.0.26%20APK-3DDC84?style=flat-square)](#开始用)
 [![Web](https://img.shields.io/badge/网页版-浏览器直接开-0C34FA?style=flat-square)](https://zcl-whiteboard.pages.dev/)
 [![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-描述文件安装-000000?style=flat-square)](https://zcl-whiteboard.pages.dev/ZCL-Whiteboard.mobileconfig)
 [![Free](https://img.shields.io/badge/永久免费-MIT-2ea44f?style=flat-square)](LICENSE)
@@ -158,9 +158,9 @@ Microsoft 已宣布独立版 Microsoft Whiteboard 停用：个人微软账户自
 
 ## 开始用
 
-**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.174.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
+**Windows（推荐）**：到 [Releases](https://github.com/Tim-Zhan/zcl-whiteboard/releases/latest) 下载 `ZCL-Whiteboard-Setup-x64-1.4.177.exe`，双击安装。安装包含 Electron 运行时，不用装 Node.js。
 
-**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.24-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
+**Android**：同一个 Release 页下载 `ZCL-Whiteboard-Android-1.0.26-debug.apk`。是 debug 签名，安装时系统会提示"未知来源"，允许即可。
 
 **网页版 —— 浏览器直接开**
 
@@ -352,6 +352,6 @@ local-first whiteboard · real-time collaboration
 
 **如果这个项目帮你救回了一块白板上的东西，给颗 ⭐ 就是最好的回报。**
 
-<sub>Developed by ZCL · 版本 1.4.174 / Android 1.0.24 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
+<sub>Developed by ZCL · 版本 1.4.177 / Android 1.0.26 / 网页版 zcl-whiteboard.pages.dev / iOS 描述文件同站点</sub>
 
 </div>
