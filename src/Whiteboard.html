@@ -275,6 +275,30 @@ body.pen-quiet #toolbar{opacity:.55;}
 .cat-row .cx{flex:none;margin-left:4px;width:24px;height:24px;border-radius:6px;border:none;background:transparent;color:#a8a8a1;
   cursor:pointer;font-size:14px;line-height:1;transition:background .14s,color .14s;}
 .cat-row .cx:hover{background:#ffecec;color:#c0392b;}
+/* 1.4.189：分类颜色（行首色点，点它开色板） */
+.cat-row .cs{flex:none;width:16px;height:16px;border-radius:50%;padding:0;cursor:pointer;
+  border:1px solid rgba(0,0,0,.16);transition:transform .12s,box-shadow .12s;}
+.cat-row .cs:hover{transform:scale(1.12);box-shadow:0 0 0 2px rgba(15,108,189,.18);}
+/* 取色弹层（跟 .menu 同一套外观，只补内部网格） */
+/* z-index 必须压过 .modal-bg(100)：它是从"分类管理"弹窗里点开的，否则弹在遮罩底下（看不见） */
+#cat-color-pop{padding:9px;min-width:0;z-index:120;}
+.cc-grid{display:grid;grid-template-columns:repeat(5,20px);gap:7px;}
+.cc-grid .cv{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.14);
+  padding:0;cursor:pointer;transition:transform .12s;}
+.cc-grid .cv:hover{transform:scale(1.12);}
+.cc-grid .cv.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #4a4a45;}
+html[data-theme="dark"] .cc-grid .cv.on{box-shadow:0 0 0 2px #14181f,0 0 0 3.5px rgba(255,255,255,.78);}
+.cc-row{display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #ecece6;}
+html[data-theme="dark"] .cc-row{border-top-color:rgba(255,255,255,.10);}
+.cc-lab{width:22px;height:22px;border-radius:6px;position:relative;overflow:hidden;flex:none;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(0,0,0,.16);background:conic-gradient(from 0deg,#ff5f5f,#ffd166,#8ae234,#3ec7ff,#8b5cf6,#ff5f5f);}
+.cc-native{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer;}
+.cc-hex{flex:1;min-width:0;height:24px;border-radius:6px;padding:0 7px;font:11px/1 ui-monospace,Consolas,monospace;
+  border:1px solid #e2e2e2;background:transparent;color:inherit;outline:none;}
+.cc-hex:focus{border-color:#0f6cbd;}
+html[data-theme="dark"] .cc-hex{border-color:rgba(255,255,255,.16);}
+/* 菜单项里的分类色点 */
+.menu .mi .cd-dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);}
 .cat-empty{font-size:12px;color:#9a9a94;padding:14px 10px;text-align:center;}
 /* 分类筛选下的空状态 */
 .gal-none{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;
@@ -410,10 +434,13 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 /* 弹出面板（三级菜单） */
 .pop{display:none;z-index:50;background:#fff;border:1px solid #e4e4e4;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:14px 16px;}
 .pop.show{display:block;}
-/* pop-ink 弹窗位置跟随工具栏方位（用户要求）：bottom=弹上方，top=弹下方，left=弹右侧 */
-.pop-b{position:absolute;bottom:76px;left:50%;transform:translateX(-50%);}
-.pop-t{position:absolute;top:76px;left:50%;transform:translateX(-50%);}
-.pop-l{position:absolute;left:58px;top:50%;transform:translateY(-50%);}
+/* 1.4.185：色板改由 placeInkPop() 按「那支笔的按钮」定位。
+   旧版这三条自带 left:50% / bottom:76px，锚的是**窗口** —— 笔在工具栏哪一格它都弹在正中，
+   用户原话「无论那个笔的位置它都在正中间」。
+   现在只保留入场缩放的锚点（bottom/top/left center），位置一律由 JS 算。 */
+.pop-b{transform-origin:50% 100%;}
+.pop-t{transform-origin:50% 0;}
+.pop-l{transform-origin:0 50%;}
 /* 官方化多色笔：已并入左侧工具栏（见上方 .pen-chip），此处不再保留圆形色点样式 */
 .pop h4{margin:0 0 8px;font-size:12px;color:#8a8a84;font-weight:600;}
 /* ===== 官方笔刷二级界面（1:1 复刻官方截图，像素级测量）=====
@@ -429,10 +456,27 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
    写进 transform 就得为每种位置各写一份，且动画期间会互相打架（实测：左侧停靠时
    面板在动画里跑到左边去）。scale 是独立属性，和 transform 天然组合。
    transform-origin 按停靠位置微调，保证收缩后仍贴着原来的锚点。 */
-#pop-ink{--ink-k:.78;scale:var(--ink-k);transform-origin:center center;padding:0;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);}
+/* 1.4.184：用户第二次说"面板太大" —— .78 时视觉 463×317，仍挡掉近三成画布。
+   收到 .62（≈368×252，面积 -38%），内部几何一动没动，色块 25px、笔宽档 27px 仍然点得中。 */
+#pop-ink{--ink-k:.62;scale:var(--ink-k);transform-origin:center center;padding:0;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);}
 #pop-ink.pop-b{transform-origin:bottom center;}
 #pop-ink.pop-t{transform-origin:top center;}
+/* 左侧停靠：缩放锚点必须放在左边缘，否则 594 宽的盒缩到 62% 后视觉左缘会离工具栏
+   80px 远（中心锚点缩放的副作用），看着像"飘在画布当中"。 */
+#pop-ink.pop-l{transform-origin:left center;}
 #pop-ink.show{animation:wbInkPopIn .22s cubic-bezier(0,0,0,1);}
+/* 1.4.185：套索手势选择 */
+#pop-lasso{min-width:214px;padding:9px 8px 8px;border-radius:10px;}
+#pop-lasso .lm-t{font-size:12px;font-weight:600;color:var(--g-t3);padding:2px 8px 7px;}
+#pop-lasso .lm{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:13px;user-select:none;}
+#pop-lasso .lm:hover{background:rgba(0,0,0,.06);}
+#pop-lasso .lm.on{background:rgba(12,52,250,.13);}
+#pop-lasso .lm-d{margin-left:auto;font-size:11px;color:var(--g-t3);}
+#pop-lasso .lm-k{width:12px;text-align:center;color:#0C34FA;font-weight:700;opacity:0;}
+#pop-lasso .lm.on .lm-k{opacity:1;}
+html[data-theme="dark"] #pop-lasso .lm:hover{background:rgba(255,255,255,.09);}
+html[data-theme="dark"] #pop-lasso .lm.on{background:rgba(120,150,255,.20);}
+html[data-theme="dark"] #pop-lasso .lm-k{color:#9db8ff;}
 .ink-flyout{display:flex;align-items:center;padding:23px 39px 24px 39px;}
 /* 当前墨色竖条（兼笔刷粗细无极调节轨道：顶=最粗、底=最细）
    几何必须保持 4×307（官方截图 1:1），所以拖动热区/把手全部用绝对定位叠上去，
@@ -1803,9 +1847,21 @@ html[data-motion] .board-card:hover{
    8 + 6 = 14 —— 与缩略图内右上的"未下载"角标同一视觉内边距。 */
 .board-card .b-cat{
   left:14px;top:14px;
-  background:var(--g-chip);border:1px solid var(--g-edge);border-radius:999px;
-  color:var(--g-text);padding:2px 9px;font-size:10px;line-height:14px;
+  display:flex;align-items:center;gap:5px;
+  background:var(--cc-bg,var(--g-chip));border:1px solid var(--cc-bd,var(--g-edge));border-radius:999px;
+  color:var(--cc-ink,var(--g-text));padding:2px 9px 2px 7px;font-size:10px;line-height:14px;
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+/* 1.4.189：分类色标。圆点是**实色**（药丸底色只有 18% 的色，浅色系单靠底色分不出），
+   文字是同色相压暗后的深色 —— 白的底色上一眼能分出"这是哪一类"。 */
+.board-card .b-cat .bc-dot{width:6px;height:6px;border-radius:50%;flex:none;
+  background:var(--cc,var(--g-text));box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);}
+.board-card .b-cat .bc-tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 暗色：缩略图仍是一张白纸，但药丸按暗色皮肤的"深玻璃"走，文字提亮到同色相浅色 */
+html[data-theme="dark"] .board-card .b-cat{
+  background:var(--cc-bg-d,var(--g-chip));
+  border-color:var(--cc-bd-d,var(--g-edge));
+  color:var(--cc-ink-d,var(--g-text));
 }
 .board-card .sel-dot{left:14px;top:14px;border:1.5px solid var(--g-edge-hi);background:var(--g-chip);}
 .board-card.picked .sel-dot{background:var(--champagne);border-color:var(--champagne);}
@@ -2766,6 +2822,8 @@ html[data-theme="light"] .sr-head{background:#fdfdff;}
 #settings-rail.from-gal .sr-item[data-sr="export"],
 #settings-rail.from-gal .sr-item[data-sr="copy-img"],
 #settings-rail.from-gal .sr-item[data-sr="imgfix"]{display:none;}
+/* 1.4.180：顶部「文件」组在画廊页没有对象，整组（连标题）一起隐藏 */
+#settings-rail.from-gal .sr-topfile{display:none;}
 
 /* ============ ⑤ 排序二级菜单：贴着按钮，不再向右飘 ====================
    它原来是 .gal-tools 里 position:absolute;right:0 —— 定位上下文是**整个顶栏**
@@ -2817,6 +2875,13 @@ html[data-wco="1"] .c-top{padding-right:calc(16px + var(--wco-r,148px));}
 }
 /* 同上：尺寸由 winDragSync() 写入（返回按钮右侧 → 右侧圆钮左侧的**整段**空白，
    以及最右圆钮的右边），不再是"居中一条 320px"。 */
+/* 1.4.184：全屏时撤掉拖窗带。用户原话：「在软件全屏的情况下，使上面的拖动判定失效，
+   否则我白板写字的区域会被它挡住导致无法落笔」。
+   全屏没有窗口可拖，这条带子只剩副作用：它是 HTCAPTION，落在画布最上方 34px 内的
+   每一笔都被窗口层截走（渲染进程收不到 pointerdown）。
+   非全屏（含最大化）照旧 —— 那里拖动还能还原窗口，是有用的。 */
+html.wb-fs .c-drag,
+html.wb-fs #page-list>.gal-drag{display:none!important;-webkit-app-region:no-drag;}
 </style>
 <style id="polish130">
 /* ============ 1.4.130 · 画廊三件事：背景可调 / 卡片立起来 / 新建卡收声 =====
@@ -4653,6 +4718,8 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <!-- 1.4.109：分类筛选菜单 / 批量归入分类菜单（坐标来自按钮 rect，必须 fixed；打开时提到 body 顶层） -->
 <div class="menu" id="gal-cat-menu"></div>
 <div class="menu" id="gal-addcat-menu"></div>
+<!-- 1.4.189：分类颜色（分类管理里点色点弹出） -->
+<div class="menu" id="cat-color-pop"></div>
 <!-- 多选底栏 -->
 <div id="gal-selbar">
   <span class="sb-n" id="gal-sel-n">已选 0 项</span>
@@ -4827,7 +4894,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
     <!-- 标尺（官方第 9 槽） -->
     <button class="tool-btn" id="t-ruler" title="标尺（U）"><svg class="tbi" viewBox="0 0 24 24"><rect x="1.8" y="8.4" width="20.4" height="7.2" rx="1.1" fill="#fff" stroke="#5f5f5f" stroke-width="1.2"/><circle cx="19" cy="12" r="1.4" fill="none" stroke="#5f5f5f" stroke-width="1"/><path d="M4.6 8.4v2.4M7.8 8.4v1.6M11 8.4v2.4M14.2 8.4v1.6M4.6 15.6v-2.4M7.8 15.6v-1.6M11 15.6v-2.4M14.2 15.6v-1.6" stroke="#5f5f5f" stroke-width="1"/></svg></button>
     <!-- 套索 / 文本 / 便签 / 图片 / 加号（官方第 10-14 槽） -->
-    <button class="tool-btn" id="t-lasso" title="套索选择（L）· 手绘圈选，直线拖出去 = 矩形框选"><svg class="tbi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3.1 2.5" stroke-linecap="round"/></svg></button>
+    <button class="tool-btn" id="t-lasso" title="套索选择（L）· 选中后再点一下切换矩形/自由套索"><svg class="tbi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3.1 2.5" stroke-linecap="round"/></svg></button>
     <button class="tool-btn" id="t-text" title="文本（T）"><svg class="tbi" viewBox="0 0 24 24"><path d="M5.4 20.2 12 3.8l6.6 16.4M8 14.2h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="tool-btn" id="t-note" title="便签"><svg class="tbi" viewBox="0 0 24 24"><path d="M6.2 3.8h11.6a2.4 2.4 0 0 1 2.4 2.4v11.6a2.4 2.4 0 0 1-2.4 2.4H6.2a2.4 2.4 0 0 1-2.4-2.4V6.2a2.4 2.4 0 0 1 2.4-2.4z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M13.4 20.2v-4.2a1.6 1.6 0 0 1 1.6-1.6h5.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
     <button class="tool-btn" id="t-image" title="插入图片"><svg class="tbi" viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="13.6" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8.7" cy="9.7" r="1.5" fill="currentColor"/><path d="M4.7 17.5l4.4-4.6 3.2 3.1 2.5-2.4 4.5 3.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
@@ -4898,7 +4965,14 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
   
 
   <!-- 模板选择（三级）：官方模板库（CmdLoadTemplates 对齐） -->
-  <div class="pop" id="pop-templates">
+  <!-- 1.4.185：套索手势（双击套索按钮弹出，选完记住，下次启动还是它） -->
+  <div class="pop pop-near" id="pop-lasso">
+    <div class="lm-t">套索手势</div>
+    <div class="lm" data-m="rect" role="menuitemradio" aria-checked="false"><span>矩形套索</span><span class="lm-d">拖出一个框</span><span class="lm-k">✓</span></div>
+    <div class="lm" data-m="free" role="menuitemradio" aria-checked="false"><span>自由套索</span><span class="lm-d">随手画一圈</span><span class="lm-k">✓</span></div>
+    <div class="lm" data-m="auto" role="menuitemradio" aria-checked="true"><span>自动判断</span><span class="lm-d">按手势形状切换</span><span class="lm-k">✓</span></div>
+  </div>
+  <div class="pop pop-near" id="pop-templates">
     <div style="font-size:11px;color:var(--g-t3);padding:2px 2px 6px">模板库</div>
     <div class="tpl-grid">
       <button class="tpl" data-t="swot"><b>SWOT 分析</b><br><span>优势/劣势/机会/威胁 四象限</span></button>
@@ -4933,7 +5007,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
   
 
   <!-- 贴纸选择（三级） -->
-  <div class="pop" id="pop-sticker">
+  <div class="pop pop-near" id="pop-sticker">
     <div class="sticker-grid">
       <button class="sg" data-e="✨">✨</button>
       <button class="sg" data-e="⭐">⭐</button>
@@ -5151,7 +5225,7 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <option value="png">图像 (PNG)</option>
         <option value="svg">高质量的图像 (SVG)</option>
         <option value="wb">白板文件 (.zclboard，可分享·可再导入编辑)</option>
-        <option value="pdf">PDF 文档 (.pdf，矢量，放大不糊)</option>
+        <option value="pdf">PDF 文档 (.pdf，可直接打印)</option>
       </select>
     </div>
     <div class="row"><label>范围</label>
@@ -5160,12 +5234,32 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
         <option value="view">当前视图</option>
       </select>
     </div>
+    <!-- 1.4.181：PDF 页面尺寸。竖向很长的板整块一页会是「三米长的长条」，翻页和打印都没法用；
+         分页后每页近似 A4 比例，切点会自动找行间空白，尽量不从一行字中间切开。 -->
+    <div class="row" id="exp-pdfpg-row" style="display:none"><label>PDF 页面</label>
+      <select id="exp-pdfpg">
+        <option value="a4">按 A4 比例分页</option>
+        <option value="fit">整块一页（不切）</option>
+      </select>
+    </div>
+    <!-- 1.4.182：PDF 内容形态。矢量 PDF 里装的就是内容本身 —— 实测一块 5438 笔的板，
+         矢量 SVG 91.5MB、打出来 PDF 29.8MB、耗时 176 秒；同一块板图片版 3.4MB、2.6 秒。
+         所以默认「图片」，只有想让字任意放大都绝对清晰时才选「矢量」。 -->
+    <div class="row" id="exp-pdfkind-row" style="display:none"><label>PDF 内容</label>
+      <select id="exp-pdfkind">
+        <option value="raster">图片（文件小，推荐）</option>
+        <option value="vector">矢量（文字最清晰，大板很慢）</option>
+      </select>
+    </div>
     <div class="row"><label>分辨率</label>
       <input type="range" id="exp-res" min="0" max="20000" step="10" value="8000" list="exp-res-marks" style="flex:1;min-width:120px">
       <datalist id="exp-res-marks"><option value="4000"></option><option value="8000"></option><option value="12000"></option><option value="16000"></option><option value="18000"></option><option value="20000"></option></datalist>
     </div>
     <div class="row"><label>数值</label><input type="number" id="exp-res-num" value="8000" min="0" max="20000" step="100" style="width:110px"></div>
-    <div class="hint">数值是导出图片长边的像素，0 = 按原始比例。设得太大时会自动降到画得出来的最大值，并提示实际用了多少。</div>
+    <div class="hint" id="exp-res-hint">数值是导出图片长边的像素，0 = 按原始比例。设得太大时会自动降到画得出来的最大值，并提示实际用了多少。</div>
+    <div class="row" id="exp-alpha-row"><label>背景</label>
+      <label style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;white-space:nowrap"><input type="checkbox" id="exp-alpha"> 透明（不留白底，贴到别处用）</label>
+    </div>
     <div class="row"><label>裁切</label>
       <button class="ghost-btn" id="exp-auto" style="flex:1">自动裁切</button>
       <button class="ghost-btn" id="exp-manual" style="flex:1">手动裁切</button>
@@ -5272,8 +5366,19 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
 <!-- 主页面设置（1.4.12）：白板备份文件夹 + 批量导入 SVG -->
   <div id="settings-rail">
     <div class="sr-head"><svg class="ico" viewBox="0 0 2048 2048"><path d="M2048 1408H0V1536H2048V1408ZM2048 384H0V512H2048V384ZM2048 897H0V1024H2048V897Z"/></svg>设置<button class="sr-x" id="sr-close" title="关闭设置（Esc）" aria-label="关闭设置">✕</button></div>
-    <!-- ⓪ 外观：两套液态玻璃配色（1.4.127）。放在最前 —— 它换的是"整块皮"，
-         排在一堆功能项后面会被当成又一个功能开关。 -->
+    <!-- 1.4.180：导出与打开挪到最顶。用户原话：「导出按钮在设置里要往下滑太多了」。
+         它们改的是「文件进出」，每天用得最多的就是导出，所以放第一位。
+         画廊页没有「当前白板」，整组连标题一起隐藏（CSS: #settings-rail.from-gal .sr-topfile）。 -->
+    <div class="sr-topfile">
+      <div class="sr-title">文件</div>
+      <div class="sr-section">
+        <div class="sr-item" data-sr="export">导出…<span class="sr-hk-hint">（PNG / SVG / PDF）</span></div>
+        <div class="sr-item" data-sr="open">打开文件…<span class="sr-hk-hint">（白板文件 / 图片 / SVG，插入当前板）</span></div>
+      </div>
+    </div>
+
+    <!-- ⓪ 外观：两套液态玻璃配色（1.4.127）。原来放在最前 —— 它换的是"整块皮"；
+         1.4.180 起最顶是「文件（导出/打开）」，外观排在它后面。 -->
     <div class="sr-title">外观<span class="sr-hk-hint">（亮色 / 暗色）</span></div>
     <div class="sr-section">
       <div class="sr-item sr-theme-row">
@@ -5357,12 +5462,6 @@ html[data-theme="dark"] .modal label{color:#b9c6da;}
       <div class="sr-item" data-sr="clear">清空画布<span class="sr-hk-hint">（不可撤销）</span></div>
     </div>
 
-    <!-- ⑦ 文件：进出的两个口 -->
-    <div class="sr-title">文件</div>
-    <div class="sr-section">
-      <div class="sr-item" data-sr="open">打开文件…<span class="sr-hk-hint">（白板文件 / 图片 / SVG，插入当前板）</span></div>
-      <div class="sr-item" data-sr="export">导出…</div>
-    </div>
 
     <!-- ⑧ 音量监听 -->
     <div class="sr-title">音量监听<span class="sr-hk-hint">（画布左上角）</span></div>
@@ -6423,6 +6522,12 @@ const S = {
   /* 1.4.77：数位板连接时，鼠标左键在"笔工具"下改为平移画布（默认开）。
      关掉 = 恢复"鼠标左键总是绘制"。检测结果 S.penDevice 是运行时状态，不落盘。 */
   penMousePan:true,
+  /* 1.4.185：记住"这台机器用过数位板"。系统探测在安全策略/组策略下会被拦
+     （实测 Electron 里 powershell 子进程 400ms 就失败），旧版只能等用户真写一笔才切到平移，
+     打开软件先拖鼠标就会画出一道线 —— 用户报的正是这个。 */
+  penRemember:false,
+  /* 1.4.185：套索手势 rect/free/auto（双击套索按钮选，见 openLassoModePop） */
+  lassoMode:"auto",
   hotkeys:{tempEraser:"KeyE"},   /* 自定义快捷键：长按 E 临时橡皮键（可在设置修改） */
   /* 1.4.106：哪些快捷键启用"长按切换"（id → true）。没进这张表的 id 一律是"按一下切过去"。
      默认全空：松开还原是强语义，用户没主动要求就不该改掉原来的习惯。 */
@@ -7955,6 +8060,12 @@ function drawStrokeErased(o,p2,isHl){
   const b=objBounds(o);
   if(_wp)_wtMark("bounds");
   if(!(b.w>0)||!(b.h>0))return;
+  /* 1.4.193：被擦过又被旋转的笔画，必须让缺口跟着墨一起转。
+     旧实现在下面用 setTransform(k0,0,0,k0,…) —— 矩阵里【没有旋转】，
+     于是这条笔画一旦旋转就会"转回未旋转方向"（墨和缺口一起），与选中框对不上。
+     有旋转时改走 drawStrokeErasedRot（用主画布矩阵的等价形式），其余情况
+     仍然是原来的逐像素 1:1 路径，一个字节都不变。 */
+  if(o.rotation)return drawStrokeErasedRot(o,p2,isHl);
   const D=_inkDprOverride||window.devicePixelRatio||1;
   const P=2;                                  /* AA 余量（CSS px） */
   /* 1.4.6：离屏画布与贴回位置必须【逐设备像素 1:1】，不能靠 drawImage 缩放。
@@ -8552,22 +8663,291 @@ function shapePath(kind,x,y,w,h){
   }
   return p;
 }
-function drawShape(o){
+/* ===== 1.4.190：形状也要能"一点点擦" =====
+   用户报：「形状笔或者插入的形状没法被橡皮擦除，只能用套索整体删除，
+   我想要的是它们像普通线条一样可以被一点点擦除。」
+   根因两处：① `eraseLive()` 只有 svgpath / stroke 两条"部分擦除"分支，形状一路走到
+   "整对象删除"（默认擦除模式是 seg，于是等于擦不掉）；② `drawShape` 从不认 `o.eraseMask`。
+   现在把墨迹那套半深擦完整搬到形状上：
+     · 命中判定 = 到【轮廓折线】的距离 ≤ 橡皮半径 + 描边半宽；填充形状再加"点在填充内"；
+     · 缺口同样由 `eraseMask` 圆盘 destination-out 挖出来（擦到哪消失到哪）。
+   不做矢量切分：切分要把 11 种形状降级成折线（形状 → 一串笔迹），
+   而缺口的形状本来就由遮罩决定，视觉与可编辑性都不需要那一步。 */
+
+/* 形状轮廓折线（世界坐标）+ 线段表，按几何缓存（与 segsOfStroke 同一口径）。
+   顶点参数与 shapePath **逐项对齐** —— 两边一旦不同，"擦到的位置"和"画出来的位置"就会错开。 */
+function shapePolys(o){
+  const key=o.kind+"|"+o.x+"|"+o.y+"|"+o.w+"|"+o.h;
+  if(o._spl&&o._spl.key===key)return o._spl;
+  const x=o.x,y=o.y,w=o.w,h=o.h,cx=x+w/2,cy=y+h/2;
+  const polys=[];
+  const push=(pts,closed)=>{if(pts.length>=2)polys.push({pts:pts,closed:!!closed});};
+  const ngon=(n,step)=>{
+    const R=Math.min(w,h)/2,pts=[];
+    for(let i=0;i<n;i++){const a=Math.PI/180*(step*i-90);pts.push({x:cx+R*Math.cos(a),y:cy+R*Math.sin(a)});}
+    push(pts,true);
+  };
+  switch(o.kind){
+    case "line":push([{x:x,y:y},{x:x+w,y:y+h}],false);break;
+    case "arrow":{
+      push([{x:x,y:y},{x:x+w,y:y+h}],false);
+      const ang=Math.atan2(h,w),L=Math.min(w,h)*0.32,hx=x+w,hy=y+h;
+      push([{x:hx-L*Math.cos(ang-0.42),y:hy-L*Math.sin(ang-0.42)},{x:hx,y:hy}],false);
+      push([{x:hx-L*Math.cos(ang+0.42),y:hy-L*Math.sin(ang+0.42)},{x:hx,y:hy}],false);
+      break;
+    }
+    case "rect":push([{x:x,y:y},{x:x+w,y:y},{x:x+w,y:y+h},{x:x,y:y+h}],true);break;
+    case "circle":case "ellipse":{
+      /* 64 段：半径误差 < 0.13%（远小于亚像素），足够当命中与覆盖判定的几何 */
+      const N=64,pts=[];
+      for(let i=0;i<N;i++){const a=Math.PI*2*i/N;pts.push({x:cx+w/2*Math.cos(a),y:cy+h/2*Math.sin(a)});}
+      push(pts,true);break;
+    }
+    case "diamond":push([{x:cx,y:y},{x:x+w,y:cy},{x:cx,y:y+h},{x:x,y:cy}],true);break;
+    case "triangle":push([{x:cx,y:y},{x:x+w,y:y+h},{x:x,y:y+h}],true);break;
+    case "hexagon":ngon(6,60);break;
+    case "pentagon":ngon(5,72);break;
+    case "star":{
+      const R=Math.min(w,h)/2,r=R*0.42,pts=[];
+      for(let i=0;i<10;i++){const a=Math.PI/180*(36*i-90),rr=(i%2===0)?R:r;pts.push({x:cx+rr*Math.cos(a),y:cy+rr*Math.sin(a)});}
+      push(pts,true);break;
+    }
+    case "heart":{
+      /* 与 shapePath 的两段三次贝塞尔同参数，各采 24 点 */
+      const pts=[{x:cx,y:y+h*0.28}];
+      const bez=(p0,p1,p2,p3,n)=>{
+        for(let i=1;i<=n;i++){
+          const t=i/n,mt=1-t;
+          pts.push({x:mt*mt*mt*p0.x+3*mt*mt*t*p1.x+3*mt*t*t*p2.x+t*t*t*p3.x,
+                    y:mt*mt*mt*p0.y+3*mt*mt*t*p1.y+3*mt*t*t*p2.y+t*t*t*p3.y});
+        }
+      };
+      bez({x:cx,y:y+h*0.28},{x:x,y:y+h*0.05},{x:x,y:y+h*0.5},{x:cx,y:y+h*0.78},24);
+      bez({x:cx,y:y+h*0.78},{x:x+w,y:y+h*0.5},{x:x+w,y:y+h*0.05},{x:cx,y:y+h*0.28},24);
+      push(pts,true);break;
+    }
+    default:push([{x:x,y:y},{x:x+w,y:y},{x:x+w,y:y+h},{x:x,y:y+h}],true);
+  }
+  const segs=[];
+  const addSeg=(a,b)=>segs.push({ax:a.x,ay:a.y,bx:b.x,by:b.y,
+    minx:a.x<b.x?a.x:b.x,maxx:a.x<b.x?b.x:a.x,
+    miny:a.y<b.y?a.y:b.y,maxy:a.y<b.y?b.y:a.y});
+  for(let gi=0;gi<polys.length;gi++){
+    const g=polys[gi],ps=g.pts;
+    for(let k=0;k<ps.length-1;k++)addSeg(ps[k],ps[k+1]);
+    if(g.closed&&ps.length>2)addSeg(ps[ps.length-1],ps[0]);
+  }
+  o._spl={key:key,polys:polys,segs:segs};
+  return o._spl;
+}
+/* 点是否落在形状的填充里（射线奇偶）。只对"闭合子路径"有意义，line/arrow 不算面积。 */
+function shapeInside(o,x,y){
+  const g=shapePolys(o);
+  let odd=false;
+  for(let gi=0;gi<g.polys.length;gi++){
+    const ps=g.polys[gi].pts;
+    if(ps.length<3)continue;
+    for(let i=0,j=ps.length-1;i<ps.length;j=i++){
+      const a=ps[i],b=ps[j];
+      if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)odd=!odd;
+    }
+  }
+  return odd;
+}
+/* 形状的墨画进任意上下文（screen 坐标，与主画布同一套）。
+   擦除遮罩要"离屏画 → 挖洞 → 1:1 贴回"，所以几何必须与 drawShape 共用这一份。 */
+function paintShape(c,o){
   const p=scrPt({x:o.x,y:o.y});
   const w=o.w*S.zoom,h=o.h*S.zoom;
+  const path=shapePath(o.kind,p.x,p.y,w,h);
+  if(o.fill&&o.fill!=="transparent"){c.fillStyle=o.fill;c.fill(path);}
+  const lw=Math.max(1,o.width||2)*S.zoom;
+  c.strokeStyle=o.color||"#1f1f1f";
+  c.lineWidth=lw;
+  c.lineCap="round";c.lineJoin="round";
+  /* 官方虚线（ShapeDashedBorder / stroke-dasharray="4,3" 相对线宽） */
+  if(o.lineStyle===2)c.setLineDash([lw*2,lw*1.5]);
+  c.stroke(path);
+  c.setLineDash([]);
+}
+/* 带擦除遮罩 + 旋转的笔画（1.4.193）。
+   思路与 drawShapeErased 相同，但把"屏幕 CSS → 设备像素"这一段也一起算进来，
+   这样不管主画布当时是什么状态（dpr / 缓冲区原点 Mdev / 旋转），结果都是
+   世界坐标 → 设备像素的一步矩阵；窗口取整后贴回仍是 1:1 零重采样：
+     M' = ctx.getTransform() · [zoom,0,pan.x; 0,zoom,pan.y]
+   窗口 = 世界包围盒（含 P=2 CSS px 余量）∩ 本帧脏区，四个角用 M' 变换后取整。 */
+function drawStrokeErasedRot(o,p2,isHl){
+  const b=objBounds(o);
+  if(!(b.w>0)||!(b.h>0))return;
+  const P=2;
+  let x0=b.x-P,y0=b.y-P,x1=b.x+b.w+P,y1=b.y+b.h+P;
+  if(_inkClipW){
+    const cx0=Math.max(x0,_inkClipW.x),cy0=Math.max(y0,_inkClipW.y);
+    const cx1=Math.min(x1,_inkClipW.x+_inkClipW.w),cy1=Math.min(y1,_inkClipW.y+_inkClipW.h);
+    if(cx1<=cx0||cy1<=cy0)return;
+    x0=cx0;y0=cy0;x1=cx1;y1=cy1;
+  }
+  const tf=ctx.getTransform();
+  /* 世界 → 设备像素（含 dpr、缓冲区原点、缩放、平移、对象旋转） */
+  const a=tf.a*S.zoom, bb=tf.b*S.zoom, c=tf.c*S.zoom, d=tf.d*S.zoom;
+  const e=tf.a*S.pan.x+tf.c*S.pan.y+tf.e, f=tf.b*S.pan.x+tf.d*S.pan.y+tf.f;
+  let minx=1e18,miny=1e18,maxx=-1e18,maxy=-1e18;
+  for(let i=0;i<4;i++){
+    const wx=(i&1)?x1:x0, wy=(i&2)?y1:y0;
+    const px=a*wx+c*wy+e, py=bb*wx+d*wy+f;
+    if(px<minx)minx=px; if(px>maxx)maxx=px;
+    if(py<miny)miny=py; if(py>maxy)maxy=py;
+  }
+  const ox=Math.floor(minx), oy=Math.floor(miny);
+  const dw=Math.max(1,Math.ceil(maxx)-ox+1), dh=Math.max(1,Math.ceil(maxy)-oy+1);
+  if(!_inkScratch){_inkScratch=document.createElement("canvas");_inkSctx=_inkScratch.getContext("2d");}
+  if(_inkScratch.width<dw||_inkScratch.height<dh){
+    _inkScratch.width=Math.max(dw,_inkScratch.width||0)+64;
+    _inkScratch.height=Math.max(dh,_inkScratch.height||0)+64;
+  }
+  const sc=_inkSctx;
+  sc.setTransform(1,0,0,1,0,0);
+  sc.globalCompositeOperation="source-over";
+  sc.globalAlpha=1;
+  sc.clearRect(0,0,dw,dh);
+  sc.save();
+  sc.beginPath();sc.rect(0,0,dw,dh);sc.clip();
+  sc.setTransform(a,bb,c,d,e-ox,f-oy);
+  sc.fillStyle=inkGradientOn(sc,o)||o.color||"#1f1f1f";
+  sc.fill(p2,"nonzero");
+  sc.globalCompositeOperation="destination-out";
+  sc.lineCap="round";sc.lineJoin="round";
+  try{
+    if(!window.__SKIPEMFILL){
+      const mp=emPaths(o);
+      sc.fill(mp.circles);
+      for(let g=0;g<mp.lines.length;g++){const sg=mp.lines[g];sc.lineWidth=sg.r*2;sc.stroke(sg.path);}
+    }
+  }finally{
+    sc.lineCap="butt";sc.lineJoin="miter";
+    sc.globalCompositeOperation="source-over";
+    sc.restore();
+  }
   ctx.save();
   ctx.globalAlpha=o.opacity==null?1:o.opacity;
-  const path=shapePath(o.kind,p.x,p.y,w,h);
-  ctx.fillStyle=o.fill||"transparent";
-  if(o.fill&&o.fill!=="transparent")ctx.fill(path);
-  ctx.strokeStyle=o.color||"#1f1f1f";
-  const lw=Math.max(1,o.width||2)*S.zoom;
-  ctx.lineWidth=lw;
-  ctx.lineCap="round";ctx.lineJoin="round";
-  /* 官方虚线（ShapeDashedBorder / stroke-dasharray="4,3" 相对线宽） */
-  if(o.lineStyle===2){ctx.setLineDash([lw*2,lw*1.5]);}
-  ctx.stroke(path);
-  ctx.setLineDash([]);
+  if(isHl)ctx.globalCompositeOperation="multiply";
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.drawImage(_inkScratch,0,0,dw,dh,ox,oy,dw,dh);
+  ctx.restore();
+}
+/* 带擦除遮罩的形状：与 drawStrokeErased 逐条同构（整数设备像素窗口 / P=2 AA 余量 /
+   夹到本帧脏区 `_inkClipW` / identity 设备像素贴回），因为"局部重绘"与"整帧重建"
+   必须逐像素一致（`check-eraserepaint` 钉的就是这条）。 */
+function drawShapeErased(o){
+  const b=objBounds(o);
+  const hw=Math.max(1,o.width||2)/2;
+  let bx=b.x-hw-1,by=b.y-hw-1,bw=b.w+2*hw+2,bh=b.h+2*hw+2;
+  if(!(bw>0&&bh>0)){return false;}
+  /* 旋转对象：离屏窗口必须包住"旋转后的外接矩形"，否则四角被裁掉（drawObj 的旋转是绕中心） */
+  if(o.rotation){
+    const cx=b.x+b.w/2,cy=b.y+b.h/2;
+    const co=Math.abs(Math.cos(o.rotation)),si=Math.abs(Math.sin(o.rotation));
+    const rw=b.w*co+b.h*si+2*hw+2,rh=b.w*si+b.h*co+2*hw+2;
+    bx=cx-rw/2;by=cy-rh/2;bw=rw;bh=rh;
+  }
+  if(_inkClipW){
+    const cx0=Math.max(bx,_inkClipW.x),cy0=Math.max(by,_inkClipW.y);
+    const cx1=Math.min(bx+bw,_inkClipW.x+_inkClipW.w),cy1=Math.min(by+bh,_inkClipW.y+_inkClipW.h);
+    if(cx1<=cx0||cy1<=cy0)return true;    /* 与脏区不相交：遮罩对这块像素零影响，整条跳过 */
+    bx=cx0;by=cy0;bw=cx1-cx0;bh=cy1-cy0;
+  }
+  const D=_inkDprOverride||window.devicePixelRatio||1;
+  const P=2;
+  const k0=S.zoom*D;
+  const ix=Math.floor((bx*k0+S.pan.x*D)-P*D), iy=Math.floor((by*k0+S.pan.y*D)-P*D);
+  const dw=Math.max(1,Math.ceil((bw*S.zoom+P*2)*D)+1), dh=Math.max(1,Math.ceil((bh*S.zoom+P*2)*D)+1);
+  if(!_inkScratch){_inkScratch=document.createElement("canvas");_inkSctx=_inkScratch.getContext("2d");}
+  if(_inkScratch.width<dw||_inkScratch.height<dh){
+    _inkScratch.width=Math.max(dw,_inkScratch.width||0)+64;
+    _inkScratch.height=Math.max(dh,_inkScratch.height||0)+64;
+  }
+  const sc=_inkSctx;
+  sc.setTransform(1,0,0,1,0,0);
+  sc.globalCompositeOperation="source-over";
+  sc.globalAlpha=1;
+  sc.clearRect(0,0,dw,dh);
+  sc.save();
+  sc.beginPath();sc.rect(0,0,dw,dh);sc.clip();
+  /* 用主画布当前矩阵的【线性部分】（含 dpr / 缩放 / 旋转）+ 只减窗口原点。
+     ⚠ 这里**不能**再减 tf.e/tf.f：贴回时 drawImage 的目的地 `ix+tf.e` 已经把它加过一次，
+     两边都减就是"偏移两遍"（实测形状整块跑到画布外 270px，屏幕上看就是擦不掉也画不出）。 */
+  const tf=ctx.getTransform();
+  sc.setTransform(tf.a,tf.b,tf.c,tf.d,-ix,-iy);
+  paintShape(sc,o);
+  sc.globalCompositeOperation="destination-out";
+  sc.lineCap="round";sc.lineJoin="round";
+  try{
+    const mp=emPaths(o);
+    sc.fill(mp.circles);
+    for(let g=0;g<mp.lines.length;g++){const sg=mp.lines[g];sc.lineWidth=sg.r*2;sc.stroke(sg.path);}
+  }finally{
+    /* 同一块共享离屏画布：异常时也必须还原，否则之后所有绘制都被裁进这个窗口 */
+    sc.lineCap="butt";sc.lineJoin="miter";
+    sc.globalCompositeOperation="source-over";
+    sc.restore();
+  }
+  ctx.save();
+  ctx.globalAlpha=o.opacity==null?1:o.opacity;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.drawImage(_inkScratch,0,0,dw,dh,Math.round(ix+tf.e),Math.round(iy+tf.f),dw,dh);
+  ctx.restore();
+  return true;
+}
+function drawShape(o){
+  /* 有擦除遮罩 → 隔离渲染（与墨迹半深擦同一套：擦到哪消失到哪） */
+  if(o.eraseMask&&o.eraseMask.length&&!_inkPreviewOnly&&drawShapeErased(o))return;
+  ctx.save();
+  ctx.globalAlpha=o.opacity==null?1:o.opacity;
+  paintShape(ctx,o);
+  ctx.restore();
+}
+/* ===== 1.4.189：形状插入的草稿预览 =====
+   用户报：「插入的过程中并没有预览，即我并不知道形状的大小以及在什么位置。」
+   根因：`S.draftShape` 只进 `dragSig()` 当缓存判据用，**没有任何一处把它画出来** ——
+   拖动期每帧走 `_act="drag"`，而那一条分支只重画"被拖对象"（这时一个都没有），
+   于是屏幕上什么都没有。
+   现在改成"主画布顶层覆盖物"：不碰缓存、不进脏区，每帧跟着指针重画一次。
+   虚线是刻意的：虚线=还没放下去，松手变实线（和拖动读数 Δ 一样属于过程提示）。 */
+function drawShapeDraft(d){
+  if(!d||!d.start)return;
+  const w=Math.abs(d.w),h=Math.abs(d.h);
+  const x0=d.w<0?d.start.x+d.w:d.start.x;
+  const y0=d.h<0?d.start.y+d.h:d.start.y;
+  const p=scrPt({x:x0,y:y0});
+  const sw=w*S.zoom,sh=h*S.zoom;
+  ctx.save();
+  if(sw>=1||sh>=1){
+    const path=shapePath(d.kind,p.x,p.y,sw,sh);
+    ctx.globalAlpha=.9;
+    ctx.strokeStyle=S.shapeColor||S.color||"#1f1f1f";
+    ctx.lineWidth=Math.max(1,2*S.zoom);
+    ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.setLineDash([5,4]);
+    ctx.stroke(path);
+    ctx.setLineDash([]);
+  }
+  /* 尺寸读数：跟着右下角走，贴边时翻到内侧。单位与"拖动读数 Δ"同口径（画布单位）。 */
+  if(w>=1||h>=1){
+    const txt=Math.round(w)+" × "+Math.round(h);
+    ctx.font='600 11.5px "Segoe UI",system-ui,sans-serif';
+    const tw=ctx.measureText(txt).width;
+    const bw=tw+16,bh=20;
+    let bx=p.x+sw+10, by=p.y+sh+10;
+    if(bx+bw>cvW-6)bx=Math.max(6,p.x+sw-bw-10);
+    if(by+bh>cvH-6)by=Math.max(6,p.y+sh-bh-10);
+    ctx.globalAlpha=1;
+    ctx.fillStyle="rgba(22,22,22,.80)";
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(bx,by,bw,bh,6); else ctx.rect(bx,by,bw,bh);
+    ctx.fill();
+    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(txt,bx+bw/2,by+bh/2+0.5);
+  }
   ctx.restore();
 }
 function drawNote(o){
@@ -9252,27 +9632,31 @@ function ptInPoly(x,y,pts,tol){
   }
   return false;
 }
-/* 这条轨迹是「手绘圈选」还是「矩形拖拽」？
-   判据 = 轨迹对弦（首点→末点）的最大偏离 > max(4, 0.2×包围盒短边)。
-   · 直线拖出去 ≈ 0（鼠标抖动 1~2px）→ 矩形，老行为
-   · 手画一圈 ≫ 阈值；起笔又回到起点（弦长 < 8）直接判圈，否则闭合圈会因为弦长≈0 被误判 */
-function lassoIsLoop(path){
+/* ===== 1.4.184：矩形手势优先（用户：拖直线时会莫名变成自由套索）=====
+   旧判据 = 轨迹对弦的最大偏离 > max(4, 0.2×包围盒短边) 就认自由套索。两个坑：
+     ① 「4」是**世界单位**：25% 缩放下只相当于 1 个屏幕像素，笔尖 2~3px 的抖动必然超标；
+     ② 短边 20px 的小框阈值也只有 4 —— 框越小手越抖，越容易被判成圈。
+   现在改成「屏幕口径 + 弦长比例」，并且整体偏向矩形：
+     偏离 ≤ max(LASSO_RECT_DEV_PX 屏幕像素, 弦长×6%) 就算矩形框选。
+   为什么不用「轨迹总长 / 弦长」当第二道闸：pointermove 在快速拖动时采样很稀，
+   一条真直线被采成锯齿后路径长度能到弦长的 2 倍以上（实测抖 ±6px、步长 5px 就到 2.3 倍），
+   拿它当判据会把用户的直线重新判成圈 —— 比误判更糟。留下的取舍：
+   把直线误判成圈会让框选彻底没用（严重）；把很扁的圈误判成矩形只是少选几个对象（可逆），
+   所以宁可判矩形。 */
+const LASSO_RECT_DEV_PX=12;
+function lassoIsLoop(path,zoom){
   if(!path||path.length<4)return false;
   const a=path[0],b=path[path.length-1];
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy);
-  if(len<8)return true;
+  if(len<8)return true;                 /* 起笔又回到起点 → 闭合圈 */
   let dev=0;
   for(let i=1;i<path.length-1;i++){
     const d=Math.abs((path[i].x-a.x)*dy-(path[i].y-a.y)*dx)/len;
     if(d>dev)dev=d;
   }
-  let minX=1e18,minY=1e18,maxX=-1e18,maxY=-1e18;
-  for(let i=0;i<path.length;i++){
-    const p=path[i];
-    if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;
-    if(p.y<minY)minY=p.y;if(p.y>maxY)maxY=p.y;
-  }
-  return dev>Math.max(4,0.2*Math.min(maxX-minX,maxY-minY));
+  const z=(zoom>0)?zoom:((typeof S!=="undefined"&&S.zoom>0)?S.zoom:1);
+  const devPx=dev*z,lenPx=len*z;
+  return devPx>Math.max(LASSO_RECT_DEV_PX,lenPx*0.06);
 }
 /* 轨迹 → 区域。两种手势统一成一个多边形（矩形就是四个角），
    预览与 finishLasso 共用这一份，保证「画到哪就判到哪」。 */
@@ -9287,7 +9671,15 @@ function lassoRegion(ss){
   }
   const a=(ss&&ss.p0)||path[0],b=(ss&&ss.cur)||path[path.length-1]||a;
   if(!a||!b)return null;
-  if(lassoIsLoop(path))return {poly:path,rect:null,loop:true};
+  /* 1.4.184：一旦认成自由套索就单向锁住（记在本次手势的 ss 上）。
+     判据每帧都重算，预览才画到一半时来回翻转 —— 用户看到的是"框突然变成了圈"。
+     反向（圈→矩形）不锁：那是用户在改主意，必须让他改得回来。 */
+  /* 1.4.185：S.lassoMode 由用户双击套索按钮选（rect / free / auto），auto 才跑 lassoIsLoop。
+     固定成 rect 时判据一次都不跑 —— 用户要的就是"拖出去就是框，别猜"。 */
+  const lmode=(typeof S!=="undefined"&&S.lassoMode)||"auto";
+  if(ss&&lmode==="free")ss._lassoLoop=true;
+  else if(ss&&lmode==="auto"&&lassoIsLoop(path,S.zoom))ss._lassoLoop=true;
+  if(ss&&ss._lassoLoop)return {poly:path,rect:null,loop:true};
   const x0=Math.min(a.x,b.x),y0=Math.min(a.y,b.y),x1=Math.max(a.x,b.x),y1=Math.max(a.y,b.y);
   if(x1-x0<2&&y1-y0<2)return null;
   return {poly:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],rect:{x:x0,y:y0,w:x1-x0,h:y1-y0},loop:false};
@@ -9636,6 +10028,8 @@ let _lastAct="";
    世界坐标不受影响，画之前再按 _cachePan/_reJob.z 换算成缓存 CSS 坐标即可。
    作废判据只有两条：缓存本体被换掉（_cacheZoom/_cachePan 变了）或场景变了。 */
 let _reJob=null;
+/* 边条编号计数器：只用来判断"两段能不能合并"（同一条边条内的相邻段） */
+let _shiftGS=0;
 /* 最近一次橡皮局部重绘用到的脏矩形（屏幕 CSS 坐标 + 世界坐标），仅用于诊断与回归断言 */
 let _lastDirtyD=null;
 let _sorted=null,_sortedLen=-1,_sortedRev=-1;
@@ -10053,6 +10447,7 @@ function bandWorkIn(list,pan,zoom,cvw,cvh,M,y0c,y1c){
    光栅化发生在合成阶段、JS 计时完全看不到。取 8ms：一帧 16.7ms 里留一半给输入与合成。 */
 const SHIFT_FRAME_MS=8;
 function planShiftSegs(rects,list){
+  _shiftGS++;
   const M=_cacheM,z=(_cacheZoom||S.zoom),pan=_cachePan;
   const bufW=cvW+2*M,bufH=cvH+2*M,area=Math.max(1,bufW*bufH);
   const jobs=[];
@@ -10118,7 +10513,7 @@ function planShiftSegs(rects,list){
         :{x:r.x+r.w*t0,y:r.y,w:r.w*(t1-t0),h:r.h};
       if(s.w>0.5&&s.h>0.5){
         /* 缓存 CSS → 世界（缓存锚点视图） */
-        out.push({x:(s.x-pan.x)/z,y:(s.y-pan.y)/z,w:s.w/z,h:s.h/z,work:w,n:c});
+        out.push({x:(s.x-pan.x)/z,y:(s.y-pan.y)/z,w:s.w/z,h:s.h/z,work:w,n:c,g:_shiftGS*8+j});
       }
       b0=b1;
     }
@@ -10131,6 +10526,36 @@ function planShiftSegs(rects,list){
   }catch(e){}
   return out;
 }
+/* 补边段数超过上限时【合并】，绝不丢弃。
+   ===== 这是一条真正的"内容不见了"缺陷（2026-12-04）=====
+   用户报：拖动画布后，原来不在窗口里的内容不显示，缩放一下才出来。
+   实测（`_dbg-panrender3.js`：4000 条横贯横线 / 一次中键拖 3200px / dpr1）：
+   一次 reanchor 的边条被切成 57 段，旧的 `slice(-48)` 直接扔掉前 9 段 ——
+   屏幕顶部留下 136px 高的空白横带，且**不会自愈**（那段没有任何任务在补），
+   只有整帧重建（缩放、撤销、换板）才会重新画上。
+   合并为什么安全：同一条边条内的相邻段是沿同一条轴首尾相接的，拼起来的矩形
+   覆盖区域只多不少；重画管线是幂等的（clip → 背景 → 按 z 序重画相交对象），
+   多画一次不会加深、也不会重复描边。跨边条不合并 —— 那会把两条边条之间
+   已经画好的大片区域也重画一遍（代价与总对象数相关）。 */
+function mergeShiftSegs(segs,cap){
+  if(!segs||segs.length<=cap)return segs;
+  let cur=segs;
+  while(cur.length>cap){
+    const out=[];let merged=0;
+    for(let i=0;i<cur.length;i++){
+      const a=cur[i],b=cur[i+1];
+      if(b&&a.g!=null&&a.g===b.g){
+        const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);
+        out.push({x:x,y:y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y,
+                  work:(a.work||0)+(b.work||0),n:(a.n||0)+(b.n||0),g:a.g});
+        i++;merged++;
+      }else out.push(a);
+    }
+    if(!merged)break;      /* 一条边条就超上限：保留原样（宁可多画，不许漏画） */
+    cur=out;
+  }
+  return cur;
+}
 /* 补边任务是否还对得上当前的缓存位图。
    只看两件事：缓存用的是不是同一份视图（_cacheZoom/_cachePan 没换）、场景有没有变。
    ⚠ 不能用 S.pan/S.zoom 当判据 —— 平移期间 S.pan 每帧都在变，而缓存位图与它的锚点
@@ -10139,7 +10564,10 @@ function shiftJobValid(){
   if(!_reJob||!_cacheReady||!_cacheCv)return false;
   if(Math.abs((_cacheZoom||1)-_reJob.z)>1e-6)return false;
   if(Math.abs(_cachePan.x-_reJob.cpx)>0.005||Math.abs(_cachePan.y-_reJob.cpy)>0.005)return false;
-  if(_cacheSig!==_reJob.sig||_objsRev!==_reJob.rev)return false;
+  /* ⚠ 场景变了【不算】失效：段里存的是世界矩形，重画时读的是当前场景，
+     画出来的就是最新内容。以前这里比 _cacheSig/_objsRev，一改就整队丢掉 ——
+     "拖完马上写一笔"（append 只画新对象）时，没补完的边条就永久空白，
+     同样只有整帧重建才补回来。整帧重建会显式清空这个任务（见 _act==="full"）。 */
   if(!_reJob.segs||_reJob.i>=_reJob.segs.length)return false;
   return true;
 }
@@ -11634,6 +12062,158 @@ function scheduleGlxPrewarm(){
   },behind?300:1200);
 }
 let _glxWarmQueued=false,_glxWarmFired=false;
+/* ===== 1.4.187：主画布丢笔画自检 + 自动补 =====
+   用户报「大板丢笔画，GL 层切换之类的问题还是存在…检测到丢笔画，自动补」。
+   两层各有一套哨兵：
+     · wbglx（GL 过渡层）：自己 render 完读回采样点，漏了就让位（见 wbglx.js）；
+     · 这里（主画布）：手停 700ms 后按「每条笔迹一个采样点」读主画布像素，
+       某个点连一点墨都没有 → 立刻整帧重建一次（全量重画一定完整），再复检。
+   为什么直接读像素、不查缓存状态：分带 / reanchor / patch / append 这些增量路径
+   都可能因为一个边界条件少画一块，用状态去推永远是漏的；看结果最省心。
+   成本：48 个点、每点 11×11 像素，约 2~3ms，只在手停后跑一次。
+   ⚠ 误报防护：单点不补（>=2 才补）；补不好的点按对象拉黑，不反复卡。
+   ⚠ 只在「主画布就是用户看到的画面」时跑：GL 层盖着时那一层有自己的哨兵。 */
+let _inkAuditT=null,_inkAuditBusy=false,_inkAuditMiss=0,_inkAuditFix=0,_inkAuditFail=0,_inkAuditBad=null;
+/* 1.4.188：自动补的「刹车」—— 用户问过"会不会很卡"。整帧重画在 1240 笔上是 244ms，
+   所以补一次之后 4s 内不再补；补了两三次还是补不回来，说明不是渲染漏块（是对象本身没点），
+   直接静默 12s、累计 3 次就整场不再补，只把诊断留在 window.__inkAudit 里。 */
+let _inkAuditLastFix=0,_inkAuditQuiet=0;
+function _inkAuditBg(){
+  let c=String(S.bg||"#ffffff").replace("#","");
+  if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];
+  const n=parseInt(c.slice(0,6),16);
+  if(!isFinite(n))return [255,255,255];
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+function _inkAuditRgb(o){
+  let c=String(o.color||"#1f1f1f").replace("#","");
+  if(c.length===3)c=c[0]+c[0]+c[1]+c[1]+c[2]+c[2];
+  const n=parseInt(c.slice(0,6),16);
+  if(!isFinite(n))return null;
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+function inkAuditPoints(maxN){
+  const os=S.objs||[];
+  if(!_inkAuditBad)_inkAuditBad=new WeakSet();
+  const bg=_inkAuditBg();
+  const z=S.zoom||1,cw=cv.width,ch=cv.height;
+  const cand=[];
+  for(let i=0;i<os.length;i++){
+    const o=os[i];
+    if(!o||o.type!=="stroke"||!o.points||o.points.length<2)continue;
+    /* 带擦除遮罩：采样点可能落在洞里（本来就该没墨）；低不透明度同理 */
+    if(o.eraseMask&&o.eraseMask.length)continue;
+    if(o.hidden===true||o.visible===false)continue;
+    if(o.opacity!=null&&o.opacity<0.35)continue;
+    if(_inkAuditBad.has(o))continue;
+    const c=_inkAuditRgb(o);
+    if(!c)continue;
+    const dc=Math.max(Math.abs(c[0]-bg[0]),Math.abs(c[1]-bg[1]),Math.abs(c[2]-bg[2]));
+    if(dc<60)continue;                 /* 与底色太接近：看不见是正常的 */
+    cand.push(o);
+  }
+  if(!cand.length)return [];
+  /* 1.4.188：先挑「此刻真的在屏上」的，再均匀抽样。
+     旧写法「每 step 条挑一条」在大板上 step 会很大（3000 条 → 63），挑中的大多在屏外，
+     最后只剩 1~2 个点 —— 偏偏大板最需要覆盖。 */
+  const vis=[];
+  for(let i=0;i<cand.length&&vis.length<800;i++){
+    const o=cand[i],pts=o.points,n=pts.length,mx=o.moveX||0,my=o.moveY||0;
+    for(const t of [0.38,0.62]){
+      const q=pts[Math.min(n-1,Math.max(0,Math.floor(n*t)))];
+      const sx=Math.round((q.x+mx)*z+S.pan.x), sy=Math.round((q.y+my)*z+S.pan.y);
+      if(sx<8||sy<8||sx>=cw-8||sy>=ch-8)continue;
+      vis.push({o:o,sx:sx,sy:sy});
+      break;
+    }
+  }
+  if(!vis.length)return [];
+  const step2=Math.max(1,Math.ceil(vis.length/maxN));
+  const out=[];
+  for(let i=0;i<vis.length&&out.length<maxN;i+=step2)out.push(vis[i]);
+  return out;
+}
+function inkAuditRead(pts){
+  const bg=_inkAuditBg();
+  let miss=0;const bad=[];
+  if(!pts||!pts.length)return {miss:0,bad:bad};
+  /* 1.4.188：一次读回，别按点读。
+     每个 `getImageData` 都是一次 GPU→CPU 同步点（实测 11×11 单点 ~1.5ms，与面积无关）；
+     48 个点分 48 次读 = 60~70ms，落在"手停下来"那一刻就是一个可见的顿。
+     这里把采样点并成一个包围盒只读一次，剩下的在内存里查（48×121 像素，可忽略）。 */
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i];
+    if(p.sx<x0)x0=p.sx; if(p.sy<y0)y0=p.sy;
+    if(p.sx>x1)x1=p.sx; if(p.sy>y1)y1=p.sy;
+  }
+  const W=cv.width,H=cv.height;
+  x0=Math.max(0,x0-6);y0=Math.max(0,y0-6);
+  x1=Math.min(W-1,x1+6);y1=Math.min(H-1,y1+6);
+  const rw=x1-x0+1,rh=y1-y0+1;
+  if(rw<1||rh<1)return {miss:0,bad:bad};
+  let img=null;
+  try{img=ctx.getImageData(x0,y0,rw,rh).data;}catch(e){return {miss:0,bad:bad};}
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i];
+    let hit=false;
+    for(let dy=-5;dy<=5&&!hit;dy++){
+      const yy=p.sy+dy-y0; if(yy<0||yy>=rh)continue;
+      const row=yy*rw*4;
+      for(let dx=-5;dx<=5;dx++){
+        const xx=p.sx+dx-x0; if(xx<0||xx>=rw)continue;
+        const k=row+xx*4;
+        if(Math.abs(img[k]-bg[0])>8||Math.abs(img[k+1]-bg[1])>8||Math.abs(img[k+2]-bg[2])>8){hit=true;break;}
+      }
+    }
+    if(!hit){miss++;if(bad.length<48)bad.push(p);}
+  }
+  return {miss:miss,bad:bad};
+}
+function scheduleInkAudit(ms){
+  if(_inkAuditT)clearTimeout(_inkAuditT);
+  _inkAuditT=setTimeout(runInkAudit,ms||700);
+}
+function runInkAudit(){
+  _inkAuditT=null;
+  if(_inkAuditBusy)return;
+  if(S.page!=="canvas")return;
+  if(S.drawing||dragMode||_zoomPending||_band||_zPrev)return;
+  if(!_cacheReady)return;
+  if(_inkAuditQuiet&&performance.now()<_inkAuditQuiet)return;
+  if(_inkAuditFail>=3)return;
+  /* 主画布这一刻必须就是当前视图的精确画面（`_cacheZoom` 对齐）：不对齐时
+     整帧重画出来的是「当前倍率」，而缓存/分带还在过渡 —— 补了也看不出来。 */
+  try{if(Math.abs((+_cacheZoom||0)-S.zoom)>1e-6)return;}catch(e){}
+  /* 刚抬笔：主画布可能还在收尾（INK_GUARD 窗口），等一会儿再看 */
+  try{if(typeof penRecent==="function"&&penRecent()){scheduleInkAudit(600);return;}}catch(e){}
+  /* GL 层盖着主画布：用户看到的是那一层，主画布自检无意义（那一层自己会检） */
+  try{if(typeof wbglx!=="undefined"&&wbglx&&wbglx.isShown&&wbglx.isShown())return;}catch(e){}
+  const pts=inkAuditPoints(48);
+  if(pts.length<8)return;
+  _inkAuditBusy=true;
+  try{
+    const r1=inkAuditRead(pts);
+    _inkAuditMiss=r1.miss;
+    if(r1.miss<2)return;               /* 单点可能是遮挡/选中框，不补 */
+    const _nowA=performance.now();
+    if(_nowA-_inkAuditLastFix<4000){scheduleInkAudit(1200);return;}  /* 4s 内只补一次（整帧重画 244ms/1240 笔） */
+    _inkAuditLastFix=_nowA;
+    _forceFull=true;draw();            /* 全量重画一次：这是最可靠的「补」 */
+    const r2=inkAuditRead(pts);
+    _inkAuditMiss=r2.miss;
+    if(r2.miss<r1.miss)_inkAuditFix++;
+    if(r2.miss>0){
+      _inkAuditFail++;
+      _inkAuditQuiet=performance.now()+12000;   /* 连续补不好就静默一阵，别反复整帧重画 */
+      try{if(!_inkAuditBad)_inkAuditBad=new WeakSet();for(const p of r2.bad)_inkAuditBad.add(p.o);}catch(e){}
+    }
+  }catch(e){}
+  finally{
+    _inkAuditBusy=false;
+    try{window.__inkAudit={miss:_inkAuditMiss,fixes:_inkAuditFix,fails:_inkAuditFail};}catch(e){}
+  }
+}
 function glxMaybeWarm(){
   if(_glxWarmDone||_glxWarmQueued)return;
   if(typeof wbglx==="undefined"||!wbglx)return;
@@ -12017,7 +12597,15 @@ function draw(fast){
     const _shrinkOK=(S.objs.length>=_cacheN)||dragMode==="eraser"||_rErase;
     _act=(_shrinkOK&&!_panChanged&&!_zoomChanged&&eraseDirtySmall())?"erase":"full";
   }
-  else if(_drag!==_cacheDrag)_act="drag";
+  /* ===== 1.4.189：拖动帧不许"吞掉本帧新增的对象" =====
+     用户报「插入形状…并不能插入形状」「形状笔也是」。
+     根因就在下面这一条：形状插入 / 形状笔转形状 / 套索移动后收尾，**同一帧里**
+     既变了拖动指纹（草稿清空 / 选区位移），又新增了对象。判定链先命中 `drag`，
+     而 drag 分支的收尾那一段会把 `_cacheN/_cacheSig` 对齐到"当前"（当作新对象已经
+     烤进缓存位图），于是那个对象**永远没有机会被画出来**，直到下一次整帧重建
+     （换板/缩放/撤销）才突然出现 —— 用户看到的就是"点了插入形状，什么都没出现"。
+     判据：确有新对象（长度变长）就别走 drag，交给下面的 追加/局部/整帧。 */
+  else if(_drag!==_cacheDrag&&S.objs.length<=_cacheN)_act="drag";
   else if(_sig.all!==_cacheSig||_objsRev!==_cacheRev){
     /* 场景变了：能判定为"纯尾部追加"就增量叠加，否则整帧重建。
        注意：这一条必须排在"缩放过渡"前面 —— 场景变了还去贴旧位图，
@@ -12046,6 +12634,10 @@ function draw(fast){
       _act=(adx<BW*0.9&&ady<BH*0.9)?"reanchor":"full";
     }
   }
+  /* 1.4.189：这一帧不走 drag → 上一帧的拖动顶层覆盖态作废。
+     不清的话 `_dragDirty` 会永远为真：之后每帧都放弃"缓存子矩形贴图"的优化、
+     分带每帧整块重贴，而且被拖对象会被当成"已从缓存里擦掉"再画一遍（重影）。 */
+  if(_act!=="drag"&&_dragDirty){_dragObjs=[];_dragDirty=false;_dragPrev=null;_dragPaint=null;}
   const _list=sortedObjs(_sig.all);
   /* ===== 1.4.40：把"只是视图变了"的整帧重建改成逐横带细化 =====
      为什么必须有这一段：滚轮惯性 / 按钮缩放 / 快捷键缩放 / Ctrl+滚轮平移后缩放，
@@ -12200,6 +12792,9 @@ function draw(fast){
     _eraseDirty=null;          /* 整帧重画已经覆盖了擦除脏区 */
     _patchDirty=null;          /* 同上：插层局部重绘的脏区也作废 */
     _dirtyFull=null;           /* 1.4.39：内容变更的脏区同理，整帧已经覆盖 */
+    /* 整帧已经把整块缓存位图重画过一遍 → 之前没补完的边条也被覆盖了，任务作废。
+       不清掉的话，下一帧会照着旧段再画一遍（结果正确，纯浪费）。 */
+    _reJob=null;
   }else if(_act==="erase"||_act==="patch"||_act==="dirty"){
     /* ---- 局部重绘（橡皮 / 插层 / 1.4.39 内容变更）----
        三条路径共用同一套管线：clip 到脏矩形 → 重画背景（含网格）→ 按 z 序重画相交对象。
@@ -12306,7 +12901,10 @@ function draw(fast){
     const carry=(_reJob&&_reJob.segs&&_reJob.i<_reJob.segs.length)?_reJob.segs.slice(_reJob.i):[];
     let segs=planShiftSegs(rects,_list);
     if(carry.length)segs=carry.concat(segs);
-    if(segs.length>48)segs=segs.slice(segs.length-48);   /* 极端连续平移的兜底上限 */
+    /* 段数上限【只许合并、不许丢弃】—— 见 mergeShiftSegs 的注释。
+       这里原来是 segs.slice(segs.length-48)，把最前面（= 最早露出、还没画）的段扔掉，
+       于是那条边永远停在底色上，直到下一次整帧重建（用户操作就是"缩放一下"）。 */
+    segs=mergeShiftSegs(segs,48);
     _reJob={z:(_cacheZoom||S.zoom),cpx:_cachePan.x,cpy:_cachePan.y,sig:_cacheSig,rev:_objsRev,segs:segs,i:0};
     /* 背景（底色 + 网格）整条边一次铺好：它与内容无关，按段重复铺等于把网格画几十遍。
        只铺新露出的这段（carry 带来的旧段在上一轮已经铺过）。 */
@@ -12595,6 +13193,8 @@ function draw(fast){
       }catch(e){try{ctx.restore();}catch(_){}}
     }
   }
+  /* 1.4.189：形状草稿预览（压在缓存/拖动对象之上、GL 之下 —— 形状属于 2D 层） */
+  if(S.draftShape)drawShapeDraft(S.draftShape);
   /* GL 批次统一在这一帧末提交（此时 2D 静态层已贴上；两层是不同 canvas，顺序不影响合成） */
   if(_glOn)wbGL.flush();
   /* 1.4.140：逐对象的蓝色虚线框**只在单选时画**。
@@ -12804,6 +13404,8 @@ function draw(fast){
   glxMaybeWarm();
   /* 手停 1.2 秒后再把几何也建好（幂等，每帧只是重置一个定时器） */
   if(_glxWarmDone)scheduleGlxPrewarm();
+  /* 1.4.187：手停 700ms 后做一次「主画布丢笔自检」（每帧只是重置定时器） */
+  if(S.page==="canvas")scheduleInkAudit();
 }
 
 /* ---------- 视图 ---------- */
@@ -13367,6 +13969,7 @@ function translateObjs(list,dx,dy){
     else{
       o.x=(o.x||0)+dx;o.y=(o.y||0)+dy;
       if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;syncSvgBox(o);}
+      shiftEraseMask(o,dx,dy);   /* 1.4.193：形状的擦除缺口是世界坐标，必须跟着一起搬 */
     }
   });
 }
@@ -13425,7 +14028,7 @@ function makeThumbData(o){
      · 字符串（path 的 d、图片 dataUrl）按引用共享 —— 字符串不可变，共享绝对安全；
      · 运行时字段（img/_glMesh/_sigCur …）不带走，避免快照污染渲染缓存；
      · 快照与活对象不共享可变结构 → undo 语义与旧实现完全等价，成本降到 1/100 量级。 */
-const SNAP_SKIP=new Set(["_tl","_thumbStale","img","thumb","imgLoaded","thumbReady","thumbDataUrl","_fT","_storeDataUrl","_storeDataMax","_thumbOnly","_fileOk","imgError","_emP","_emKey","_predSrc","_predOff","_predRaw","_predJit"]);
+const SNAP_SKIP=new Set(["_spl","_tl","_thumbStale","img","thumb","imgLoaded","thumbReady","thumbDataUrl","_fT","_storeDataUrl","_storeDataMax","_thumbOnly","_fileOk","imgError","_emP","_emKey","_predSrc","_predOff","_predRaw","_predJit"]);
 function snapCloneObj(o){
   if(!o||typeof o!=="object")return o;
   const c={};
@@ -13593,6 +14196,27 @@ function pushHist(){
   /* 用户要求（2026-10-31）：去掉图片存储机制 —— 快照保留 dataUrl 引用（不复制、不剥离），
      undo/redo 后图片始终可见，且不会因为大图而拖慢每一次操作。 */
   S.history.push(snapObjs());
+  if(S.history.length>HIST_MAX)S.history.shift();
+  let total=0,keepFrom=0;
+  for(let i=S.history.length-1;i>=0;i--){
+    total+=histPointsOf(S.history[i]);
+    keepFrom=i;
+    if(total>HIST_POINT_BUDGET&&S.history.length-i>HIST_MIN)break;
+  }
+  if(keepFrom>0)S.history=S.history.slice(keepFrom);
+  S.histIdx=S.history.length-1;
+}
+/* 1.4.193：橡皮松手 / 橡皮被系统取消 这两处曾各自【内联】一段入栈代码，
+   只做了条数上限（HIST_MAX），漏了两件事：
+     ① HIST_POINT_BUDGET 内存预算 —— 30 万点的板子 60 条快照 ≈ 1.8GB，
+       反复擦几十次就把堆顶爆（表现为“越用越卡，最后白屏/崩溃”，重启才好）；
+     ② 切板后的第一份基线（_pendingHistSeed）—— 切板后第一次操作若是橡皮，
+       基线被跳过，Ctrl+Z 会退到“另一块板的内容”。
+   现在三处入口（普通改动 / 橡皮松手 / 橡皮取消）统一走这里，不再有第二份裁剪逻辑。 */
+function histPushEntry(entry){
+  S.history=S.history.slice(0,S.histIdx+1);
+  if(_pendingHistSeed){S.history.push(_pendingHistSeed);_pendingHistSeed=null;}
+  S.history.push(entry);
   if(S.history.length>HIST_MAX)S.history.shift();
   let total=0,keepFrom=0;
   for(let i=S.history.length-1;i>=0;i--){
@@ -14756,10 +15380,75 @@ function catLoad(force){
   let arr=[];
   try{const d=JSON.parse(localStorage.getItem(CAT_KEY)||"[]");if(Array.isArray(d))arr=d;}catch(e){}
   S.cats=arr.filter(c=>c&&typeof c.id==="string"&&c.id&&typeof c.name==="string")
-    .map(c=>({id:c.id,name:(String(c.name).trim()||"未命名分类").slice(0,40)}));
+    .map(c=>({id:c.id,name:(String(c.name).trim()||"未命名分类").slice(0,40),color:catColorOk(c.color)}));
+  /* 1.4.189：老存档没有 color 字段 → 按展示顺序补一个（用户一升级就看到彩色标签） */
+  catEnsureColor();
 }
 function catSave(){
   try{localStorage.setItem(CAT_KEY,JSON.stringify(S.cats));}catch(e){}
+}
+/* ===== 1.4.189：分类颜色 =====
+   用户需求（原话）：「分类的白板在预览图左上角显示的标签只有白色的，希望能增加多种颜色
+   使更易分辨（可自定义颜色）」。
+   模型：S.cats[i].color = "#rrggbb"。老数据没有这个字段 → catLoad / catSync 时按顺序补一个
+   （catEnsureColor），所以升级后**现有分类立刻就有颜色**，不用用户一个个去设。
+   渲染：标签 = 浅色药丸（该色与白混 18%）+ 左侧同色圆点 + 同色加深文字；
+         暗色主题切成深色药丸 + 浅色同色文字（缩略图是白纸，两种主题都压得住）。
+   ⚠ 颜色只影响界面：不进 board、不进 boardSigOf、不进序列化 —— 换色不该触发 IDB 重写，
+     也不该让白板文件"变脏"。 */
+const CAT_PALETTE=["#0f6cbd","#0e8a6b","#c2410c","#7c3aed","#be123c",
+                   "#0d9488","#a16207","#475569","#db2777","#4d7c0f"];
+function catColorOk(v){const s=String(v||"").trim();return /^#[0-9a-f]{6}$/i.test(s)?s.toLowerCase():"";}
+function _catRgb(h){const s=catColorOk(h)||CAT_PALETTE[0];const n=parseInt(s.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
+function _catMix(h1,h2,k){const a=_catRgb(h1),b=_catRgb(h2);const f=i=>Math.round(a[i]*(1-k)+b[i]*k).toString(16).padStart(2,"0");return "#"+f(0)+f(1)+f(2);}
+function _catRgba(h,a){const c=_catRgb(h);return "rgba("+c[0]+","+c[1]+","+c[2]+","+a+")";}
+function _catLum(h){const c=_catRgb(h);const g=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);};return .2126*g(c[0])+.7152*g(c[1])+.0722*g(c[2]);}
+/* 文字色：同色相压暗到"白底上看得清"（黄/金这类浅色不会变成白字） */
+function catInk(h){let k=.42,v=_catMix(h,"#000000",k);while(_catLum(v)>.16&&k<.74){k+=.06;v=_catMix(h,"#000000",k);}return v;}
+/* 分类对象 → 颜色（没设就按位置给一个稳定的，绝不返回空） */
+function catColorOfCat(c){
+  if(!c)return CAT_PALETTE[0];
+  const v=catColorOk(c.color);if(v)return v;
+  let i=S.cats.indexOf(c);if(i<0)i=0;
+  return CAT_PALETTE[i%CAT_PALETTE.length];
+}
+/* 白板 → 颜色：优先分类表；只有 catName 的（云端未下载的板）按名字哈希，跨设备稳定 */
+function catColorOf(bd){
+  const c=catById(bd&&bd.cat);
+  if(c)return catColorOfCat(c);
+  const nm=String((bd&&bd.catName)||"").trim();
+  if(!nm)return "";
+  let h=0;for(let i=0;i<nm.length;i++)h=(Math.imul(h^nm.charCodeAt(i),16777619))|0;
+  return CAT_PALETTE[Math.abs(h)%CAT_PALETTE.length];
+}
+/* 新分类默认取"还没用到的第一个色"，色用完了再轮转 */
+function catPickColor(){
+  const used=new Set(S.cats.map(c=>catColorOk(c.color)).filter(Boolean));
+  for(const p of CAT_PALETTE)if(!used.has(p))return p;
+  return CAT_PALETTE[S.cats.length%CAT_PALETTE.length];
+}
+/* 老数据补色（幂等；只在真的补了才落盘） */
+function catEnsureColor(){
+  let dirty=false;
+  for(let i=0;i<S.cats.length;i++){
+    const c=S.cats[i];if(!c)continue;
+    const v=catColorOk(c.color);
+    if(!v){c.color=CAT_PALETTE[i%CAT_PALETTE.length];dirty=true;}
+    else if(c.color!==v){c.color=v;dirty=true;}
+  }
+  if(dirty){catSave();try{_catNeedPersist=true;}catch(e){}}
+  return dirty;
+}
+/* 颜色灌进标签的 CSS 变量（浅/深两套，切主题由 CSS 选，不用重画卡片） */
+function catTagPaint(el,hex){
+  const h=catColorOk(hex)||CAT_PALETTE[0];
+  el.style.setProperty("--cc",h);
+  el.style.setProperty("--cc-bg",_catMix(h,"#ffffff",.82));
+  el.style.setProperty("--cc-bd",_catRgba(h,.42));
+  el.style.setProperty("--cc-ink",catInk(h));
+  el.style.setProperty("--cc-bg-d",_catMix(h,"#11151c",.78));
+  el.style.setProperty("--cc-bd-d",_catRgba(h,.55));
+  el.style.setProperty("--cc-ink-d",_catMix(h,"#ffffff",.62));
 }
 function catId(){
   return "cat_"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -14800,7 +15489,7 @@ function catSync(){
       else if(b.catName&&String(b.catName).trim()){
         let nid=String(b.cat).slice(0,24)||catId();
         if(catById(nid))nid=catId();
-        S.cats.push({id:nid,name:String(b.catName).trim().slice(0,40)});
+        S.cats.push({id:nid,name:String(b.catName).trim().slice(0,40),color:""});
         b.cat=nid;dirty=true;
       }else{b.cat="";b.catName="";dirty=true;}
     }
@@ -14809,7 +15498,7 @@ function catSync(){
       if(b.catName!==c.name){b.catName=c.name;dirty=true;}
     }else if(b.cat||b.catName){b.cat="";b.catName="";dirty=true;}
   }
-  if(dirty){catSave();_catNeedPersist=true;}
+  if(dirty){catEnsureColor();catSave();_catNeedPersist=true;}
   if(S.galCat&&S.galCat!=="__none__"&&!catById(S.galCat))S.galCat="";
 }
 
@@ -14863,10 +15552,11 @@ function catPaintEntry(){
 function catRenderMenu(){
   const m=$("#gal-cat-menu");if(!m)return;
   m.innerHTML="";
-  const mk=(label,val,cnt)=>{
+  const mk=(label,val,cnt,col)=>{
     const d=document.createElement("div");
     d.className="mi"+((S.galCat||"")===(val||"")?" cur":"");
     d.dataset.cat=val==null?"":val;
+    if(col){const dot=document.createElement("i");dot.className="cd-dot";dot.style.background=col;d.appendChild(dot);}
     const nm=document.createElement("span");nm.className="nm";nm.textContent=label;d.appendChild(nm);
     if(cnt!=null){const c=document.createElement("span");c.className="cnt";c.textContent=cnt;d.appendChild(c);}
     m.appendChild(d);
@@ -14875,7 +15565,7 @@ function catRenderMenu(){
   mk("未分类","__none__",catNoneCount());
   if(S.cats.length){
     const sep=document.createElement("div");sep.className="gal-sep";m.appendChild(sep);
-    for(const c of S.cats)mk(c.name,c.id,catCount(c.id));
+    for(const c of S.cats)mk(c.name,c.id,catCount(c.id),catColorOfCat(c));
   }
   const sep2=document.createElement("div");sep2.className="gal-sep";m.appendChild(sep2);
   const mg=document.createElement("div");mg.className="mi newcat";mg.dataset.cat="__manage__";
@@ -14886,16 +15576,17 @@ function catRenderMenu(){
 function catRenderAddMenu(){
   const m=$("#gal-addcat-menu");if(!m)return;
   m.innerHTML="";
-  const mk=(label,val,cls)=>{
+  const mk=(label,val,cls,col)=>{
     const d=document.createElement("div");d.className="mi"+(cls?" "+cls:"");
     d.dataset.cat=val;
+    if(col){const dot=document.createElement("i");dot.className="cd-dot";dot.style.background=col;d.appendChild(dot);}
     const nm=document.createElement("span");nm.className="nm";nm.textContent=label;d.appendChild(nm);
     m.appendChild(d);
   };
   mk("＋ 新建分类…","__new__","newcat");
   if(S.cats.length){
     const sep=document.createElement("div");sep.className="gal-sep";m.appendChild(sep);
-    for(const c of S.cats)mk(c.name,c.id);
+    for(const c of S.cats)mk(c.name,c.id,"",catColorOfCat(c));
     const sep2=document.createElement("div");sep2.className="gal-sep";m.appendChild(sep2);
   }
   mk("移出分类（放到未分类）","__none__");
@@ -14915,7 +15606,10 @@ function catRenderModal(){
     const cnt=document.createElement("span");cnt.className="cc";cnt.textContent=catCount(c.id)+" 块";
     const del=document.createElement("button");del.className="cx";del.textContent="✕";
     del.title="删除分类（白板会移到未分类）";
-    row.appendChild(nm);row.appendChild(cnt);row.appendChild(del);
+    /* 1.4.189：行首色点 —— 点它开取色弹层（点名字仍然是改名，两条不冲突） */
+    const sw=document.createElement("button");sw.className="cs";sw.title="分类颜色";
+    sw.style.background=catColorOfCat(c);
+    row.appendChild(sw);row.appendChild(nm);row.appendChild(cnt);row.appendChild(del);
     box.appendChild(row);
   }
 }
@@ -14983,7 +15677,7 @@ function catCreate(name,cb){
   if(!v){toast("分类名不能为空");return null;}
   const ex=catByName(v);
   if(ex){toast("已有同名分类「"+ex.name+"」");if(cb)cb(ex);return ex;}
-  const c={id:catId(),name:v.slice(0,40)};
+  const c={id:catId(),name:v.slice(0,40),color:catPickColor()};
   S.cats.push(c);catSave();
   if(cb)cb(c);
   return c;
@@ -15000,6 +15694,55 @@ function catRename(id,name){
   for(const b of S.boards)if(b&&b.cat===id)b.catName=c.name;
   catSave();try{saveAll();}catch(e){}
   return true;
+}
+/* 1.4.189：改分类颜色。只改界面层 —— 不碰 board、不 saveAll（见文件上方注释）。 */
+function catSetColor(id,hex){
+  const c=catById(id);if(!c)return false;
+  const v=catColorOk(hex);if(!v)return false;
+  if(c.color===v)return false;
+  c.color=v;catSave();
+  try{_catNeedPersist=true;}catch(e){}
+  try{catRenderModal();}catch(e){}
+  try{catRenderMenu();catRenderAddMenu();}catch(e){}
+  try{if(S.page==="list")renderBoards();}catch(e){}
+  try{
+    const m=$("#cat-color-pop");
+    if(m&&m.classList.contains("show")&&m.dataset.cat===id)
+      m.querySelectorAll(".cv").forEach(b=>b.classList.toggle("on",b.dataset.hex===v));
+  }catch(e){}
+  return true;
+}
+function catColorPopClose(){const m=$("#cat-color-pop");if(m)m.classList.remove("show");}
+function catColorPopOpen(id,anchor){
+  const m=$("#cat-color-pop");if(!m)return;
+  const c=catById(id);if(!c)return;
+  const cur=catColorOfCat(c);
+  m.innerHTML="";m.dataset.cat=id;
+  const grid=document.createElement("div");grid.className="cc-grid";
+  for(const p of CAT_PALETTE){
+    const b=document.createElement("button");
+    b.className="cv"+(p===cur?" on":"");
+    b.dataset.hex=p;b.style.background=p;b.title=p;
+    grid.appendChild(b);
+  }
+  m.appendChild(grid);
+  /* 自定义：原生取色器 + 十六进制输入（两种都行 —— 取色器打不开时手输也不至于卡死） */
+  const row=document.createElement("div");row.className="cc-row";
+  const lab=document.createElement("label");lab.className="cc-lab";lab.title="自定义颜色";
+  const nat=document.createElement("input");nat.type="color";nat.className="cc-native";nat.value=cur;
+  lab.appendChild(nat);
+  const tx=document.createElement("input");tx.className="cc-hex";tx.value=cur;tx.maxLength=7;tx.spellcheck=false;
+  row.appendChild(lab);row.appendChild(tx);
+  m.appendChild(row);
+  catMenuPos(anchor,m);
+  m.querySelectorAll(".cv").forEach(b=>b.addEventListener("click",()=>catSetColor(id,b.dataset.hex)));
+  nat.addEventListener("input",()=>{const v=catColorOk(nat.value);if(v){tx.value=v;catSetColor(id,v);}});
+  const applyTx=()=>{const v=catColorOk(tx.value);if(v){tx.value=v;nat.value=v;catSetColor(id,v);}else{tx.value=catColorOfCat(c);}};
+  tx.addEventListener("change",applyTx);
+  tx.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){e.preventDefault();applyTx();}
+    else if(e.key==="Escape"){e.preventDefault();catColorPopClose();}
+  });
 }
 function catDelete(id){
   const c=catById(id);if(!c)return false;
@@ -15110,6 +15853,13 @@ $("#cat-list").addEventListener("click",e=>{
   const row=e.target.closest(".cat-row");if(!row)return;
   const id=row.dataset.cat;
   const c=catById(id);if(!c)return;
+  if(e.target.closest(".cs")){
+    const cs=e.target.closest(".cs");
+    const m=$("#cat-color-pop");
+    if(m&&m.classList.contains("show")&&m.dataset.cat===id){catColorPopClose();return;}
+    catColorPopOpen(id,cs);
+    return;
+  }
   if(e.target.closest(".cx")){
     const n=catCount(id);
     if(!confirm("删除分类「"+c.name+"」？"+(n?("其中 "+n+" 块白板会移到未分类，"):"")+"白板本身不会被删除。"))return;
@@ -15296,8 +16046,13 @@ function renderBoards(enter){
     /* 1.4.109：分类标签（左上）+ 多选勾（同位置，选择模式下切换显示） */
     const cname=catNameOf(bd);
     if(cname){
+      /* 1.4.189：彩色的"分类药丸"—— 同色圆点 + 同色文字（只有文字时全是白底，分不出类） */
       const tag=document.createElement("div");tag.className="b-cat";
-      tag.textContent=cname;tag.title="分类："+cname;
+      const dot=document.createElement("i");dot.className="bc-dot";
+      const tx=document.createElement("span");tx.className="bc-tx";tx.textContent=cname;
+      tag.appendChild(dot);tag.appendChild(tx);
+      catTagPaint(tag,catColorOf(bd));
+      tag.title="分类："+cname;
       c.appendChild(tag);
     }
     if(S.galSelMode){
@@ -15376,8 +16131,13 @@ function renderBoards(enter){
       tm.title = "云端文件 " + clBytes(bd.bytes || 0);
       foot.appendChild(tm);
       if (bd.catName) {
+        /* 1.4.189：这台机器上还没有分类表时也要有颜色 → 按分类名哈希取色（跨设备一致） */
         const tag = document.createElement("div"); tag.className = "b-cat";
-        tag.textContent = bd.catName; tag.title = "分类：" + bd.catName;
+        const dot = document.createElement("i"); dot.className = "bc-dot";
+        const tx2 = document.createElement("span"); tx2.className = "bc-tx"; tx2.textContent = bd.catName;
+        tag.appendChild(dot); tag.appendChild(tx2);
+        catTagPaint(tag, catColorOf(bd));
+        tag.title = "分类：" + bd.catName;
         c.appendChild(tag);
       }
       c.appendChild(th); c.appendChild(nm); c.appendChild(foot);
@@ -16115,7 +16875,8 @@ async function clSync(manual, silent) {
        不受 syncedIds（只认"本机上传过的板"）限制。 */
     const dels = cloudDelIds().slice(0, 500);
     if (dels.length) payload.dels = dels;
-    try { if (Array.isArray(S.cats) && S.cats.length) payload.cats = S.cats.map(c => ({ id: c.id, name: c.name })); } catch (e) { }
+    /* 1.4.189：颜色一起备份/上云 —— 不然新机器上"分类还在但全变回一个色" */
+    try { if (Array.isArray(S.cats) && S.cats.length) payload.cats = S.cats.map(c => ({ id: c.id, name: c.name, color: catColorOk(c.color) })); } catch (e) { }
     /* 1.4.137：偏好一起带上去（几 KB，覆盖写 settings/prefs.json）。不自动下发，见 clCollectPrefs 注释 */
     try { const pf = clCollectPrefs(); if (pf && Object.keys(pf).length) payload.prefs = pf; } catch (e) { }
     const r = await br.sync(payload);
@@ -16265,7 +17026,7 @@ function clAdoptCats(list) {
   if (!Array.isArray(list) || !list.length) return;
   const clean = list
     .filter(c => c && typeof c.id === "string" && c.id && typeof c.name === "string")
-    .map(c => ({ id: String(c.id), name: (String(c.name).trim() || "未命名分类").slice(0, 40) }));
+    .map(c => ({ id: String(c.id), name: (String(c.name).trim() || "未命名分类").slice(0, 40), color: catColorOk(c.color) }));
   if (!clean.length) return;
   /* 同一份清单反复刷新不做无用功 —— 但前提是"本地确实已经有了"。
      只比签名会漏掉"本地分类后来被清空"这种情况（新机器第一次 list 早于云端的分类写入）。 */
@@ -16280,7 +17041,7 @@ function clAdoptCats(list) {
   for (const c of clean) {
     if (have.has(c.id)) continue;
     if (names.has(c.name)) continue;
-    S.cats.push({ id: c.id, name: c.name });
+    S.cats.push({ id: c.id, name: c.name, color: catColorOk(c.color) });
     have.add(c.id); names.add(c.name); added++;
   }
   if (JSON.stringify(S.cats) !== before) {
@@ -17972,7 +18733,7 @@ function idbGc(){
 }
 /* 笔偏好持久化（轻量：只写 localStorage，不触发画板缩略图重算 —— 调色/调粗细时高频调用） */
 function savePenPrefs(){
-  try{localStorage.setItem("wbc.penprefs.v1",JSON.stringify({color:S.color,width:S.width,hlColor:S.hlColor,hlWidth:S.hlWidth,inkArrow:S.inkArrow,eraserR:S.eraserR,eraserMode:S.eraserMode,pressureOn:S.pressureOn,inkToShapeOn:S.inkToShapeOn,inkToTableOn:S.inkToTableOn,snapOn:S.snapOn,inkPredictionOn:S.inkPredictionOn,taperOn:S.taperOn,inkFeel:!!S.inkFeel,llv:2,zoomInertiaOn:S.zoomInertiaOn,uiAnimOn:S.uiAnimOn,motionFx:S.motionFx!==false,micMeterOn:!!S.micMeterOn,sysMeterOn:!!S.sysMeterOn,palmReject:S.palmReject!==false,palmErase:S.palmErase!==false,penPreview:S.penPreview!==false,longPressMenu:S.longPressMenu!==false,penQuiet:S.penQuiet!==false,glx:S.glx!==false,inkTrailOn:S.inkTrailOn!==false,itv:3,tbPos:S.tbPos,protectImported:S.protectImported,lowLatency:!!S.lowLatency,calcBtn:S.calcBtn!==false,plotBtn:S.plotBtn!==false,penMousePan:S.penMousePan!==false,drawAndHoldOn:!!S.drawAndHoldOn,penBtnEraser:S.penBtnEraser!==false,hotkeys:S.hotkeys,hkHold:S.hkHold,penSlot:S.penSlot,slotMem:S.slotMem}));}catch(e){}
+  try{localStorage.setItem("wbc.penprefs.v1",JSON.stringify({color:S.color,width:S.width,hlColor:S.hlColor,hlWidth:S.hlWidth,inkArrow:S.inkArrow,eraserR:S.eraserR,eraserMode:S.eraserMode,pressureOn:S.pressureOn,inkToShapeOn:S.inkToShapeOn,inkToTableOn:S.inkToTableOn,snapOn:S.snapOn,inkPredictionOn:S.inkPredictionOn,taperOn:S.taperOn,inkFeel:!!S.inkFeel,llv:2,zoomInertiaOn:S.zoomInertiaOn,uiAnimOn:S.uiAnimOn,motionFx:S.motionFx!==false,micMeterOn:!!S.micMeterOn,sysMeterOn:!!S.sysMeterOn,palmReject:S.palmReject!==false,palmErase:S.palmErase!==false,penPreview:S.penPreview!==false,longPressMenu:S.longPressMenu!==false,penQuiet:S.penQuiet!==false,glx:S.glx!==false,inkTrailOn:S.inkTrailOn!==false,itv:3,tbPos:S.tbPos,protectImported:S.protectImported,lowLatency:!!S.lowLatency,calcBtn:S.calcBtn!==false,plotBtn:S.plotBtn!==false,penMousePan:S.penMousePan!==false,penRemember:S.penRemember===true,lassoMode:S.lassoMode||"auto",drawAndHoldOn:!!S.drawAndHoldOn,penBtnEraser:S.penBtnEraser!==false,hotkeys:S.hotkeys,hkHold:S.hkHold,penSlot:S.penSlot,slotMem:S.slotMem}));}catch(e){}
 }
 /* ===== 持久化序列化过滤（2026-10-31 丢图根因修复）=====
    HTMLImageElement/canvas 等运行时对象不能被 JSON 序列化：序列化后变成 {} 空对象，
@@ -17982,7 +18743,7 @@ function savePenPrefs(){
 /* 1.4.56：补 `_em0`（缩放期间整份 eraseMask 副本，漏了会让遮罩数据翻倍落盘）、
    `_idbT`（限频时间戳）、`_thumbData`（图片缩略 base64，漏了会重复写进 JSON）、
    `_cy`（拉直用的临时行中心）。 */
-const SER_RUNTIME=new Set(["_tl","_thumbStale","img","thumb","imgLoaded","thumbReady","thumbDataUrl","_fT","_storeDataUrl","_storeDataMax","_thumbOnly","_fileOk","imgError","_inkPath","_inkPathKey","_inkOl","_inkKey","_p2d","_p2dD","_emBox","_emBoxKey","_emP","_emKey","_ssegs","_ssegsKey","_live","_liveP","_em0","_idbT","_thumbData","_cy","_predSrc","_predOff","_predRaw","_predJit"]);
+const SER_RUNTIME=new Set(["_spl","_tl","_thumbStale","img","thumb","imgLoaded","thumbReady","thumbDataUrl","_fT","_storeDataUrl","_storeDataMax","_thumbOnly","_fileOk","imgError","_inkPath","_inkPathKey","_inkOl","_inkKey","_p2d","_p2dD","_emBox","_emBoxKey","_emP","_emKey","_ssegs","_ssegsKey","_live","_liveP","_em0","_idbT","_thumbData","_cy","_predSrc","_predOff","_predRaw","_predJit"]);
 const serReplacer=(k,v)=>{
   if(k==="thumb"&&typeof v==="string")return v;   /* 板级缩略图要留（见 boardToJson） */
   return SER_RUNTIME.has(k)?undefined:v;
@@ -18267,7 +19028,10 @@ if(window.autosaveBridge&&window.autosaveBridge.onAvailable){
    做法与 thEmAdd 同构：画进离屏 → destination-out 挖掉遮罩 → 1:1 贴回。
    为什么必须离屏：遮罩要**减掉**墨，直接在缩略图画布上 destination-out 会连别的对象一起挖穿。
    变换直接用当前 ctx 的矩阵，所以世界坐标的遮罩与笔迹自动对齐（分组/缩放都不用额外换算）。 */
-function thStrokeMasked(t,o){
+/* 1.4.190：把"离屏画 → 挖遮罩 → 1:1 贴回"抽成通用件，笔迹与形状共用。
+   为什么必须离屏：遮罩要**减掉**墨，直接在大图上 destination-out 会连别的对象一起挖穿。
+   变换沿用调用方 ctx 的矩阵，所以世界坐标的遮罩与几何自动对齐（分组/缩放都不用换算）。 */
+function thMasked(t,paint,o){
   const src=t.canvas;
   if(!src||!src.width||!src.height)return false;
   let m=null;
@@ -18278,10 +19042,7 @@ function thStrokeMasked(t,o){
   if(m)g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
   else g.setTransform(1,0,0,1,0,0);
   g.lineCap="round";g.lineJoin="round";
-  g.strokeStyle=o.color||"#1f1f1f";
-  g.globalAlpha=o.opacity==null?1:o.opacity;
-  g.lineWidth=Math.max(1,o.width||1);
-  g.stroke(thStrokePath(o));
+  paint(g);
   g.globalCompositeOperation="destination-out";
   g.globalAlpha=1;
   try{
@@ -18296,6 +19057,14 @@ function thStrokeMasked(t,o){
   try{t.drawImage(tmp,0,0);}catch(e){t.restore();return false;}
   t.restore();
   return true;
+}
+function thStrokeMasked(t,o){
+  return thMasked(t,g=>{
+    g.strokeStyle=o.color||"#1f1f1f";
+    g.globalAlpha=o.opacity==null?1:o.opacity;
+    g.lineWidth=Math.max(1,o.width||1);
+    g.stroke(thStrokePath(o));
+  },o);
 }
 function drawThumb(o,t){
   /* 缩略图必须与画布同一口径：rotation 与 globalAlpha 都要按对象隔离。
@@ -18314,9 +19083,13 @@ function drawThumb(o,t){
 }
 function drawThumbRaw(o,t){
   if(o.type==="shape"&&shapePath){
-    const b=objBounds(o);const sp=shapePath(o.kind,o.x,o.y,o.w,o.h);
-    if(o.fill&&o.fill!=="transparent"){t.fillStyle=o.fill;t.fill(sp);}
-    t.strokeStyle=o.color;t.lineWidth=Math.max(1,o.width);t.stroke(sp);
+    /* 1.4.190：带擦除遮罩的形状在卡片预览上也要挖洞（否则缩略图里缺口复活） */
+    const paint=g=>{
+      const sp=shapePath(o.kind,o.x,o.y,o.w,o.h);
+      if(o.fill&&o.fill!=="transparent"){g.fillStyle=o.fill;g.fill(sp);}
+      g.strokeStyle=o.color;g.lineWidth=Math.max(1,o.width);g.stroke(sp);
+    };
+    if(!(o.eraseMask&&o.eraseMask.length&&thMasked(t,paint,o)))paint(t);
   }else if(o.type==="note"){
     t.fillStyle=NOTE_COLORS[o.color]||o.color||"#FFF1C9";t.fillRect(o.x,o.y,o.w,o.h);
   }else if(o.type==="table"){
@@ -18919,6 +19692,9 @@ function loadBoards(){
       /* 1.4.77：数位板鼠标平移开关（默认开，只有明确存了 false 才关） */
       if(typeof p.penMousePan==="boolean")S.penMousePan=p.penMousePan;
       {const _pp=$("#set-penpan");if(_pp)_pp.checked=S.penMousePan!==false;}
+      /* 1.4.185：上次用过笔 → 本次启动就按"有数位板"处理（探测通道不可靠时靠它） */
+      if(p.penRemember===true)S.penRemember=true;
+      if(p.lassoMode==="rect"||p.lassoMode==="free"||p.lassoMode==="auto")S.lassoMode=p.lassoMode;
       try{plotBarApply();}catch(e){}
       /* 1.4.102：hotkeys 从"只有一个 tempEraser"扩成整张表（id → 绑定串）。
          这里整表合并：老存档里只有 {tempEraser:"KeyE"}，合并后其余功能自然落到默认值；
@@ -19088,10 +19864,22 @@ function setTool(t,skipInk){
   renderPenStrip();   /* 笔/荧光笔的高亮跟当前颜色走（官方：选中的那支笔才有底色） */
 }
 function closePop(){$("#pop-ink").classList.remove("show");$("#pop-add").classList.remove("show");$("#toolbar-pen").style.display="none";$("#toolbar").style.display="flex";}
-/* 官方 13 键笔工具栏展开/收起 */
+/* 1.4.184：选完就收。用户原话：「选择完颜色或者粗细以后，颜色选择板自动关闭，
+   否则我需要点空白处才能关闭，而点空白处的同时会在画板上留下线条。」
+   橡皮例外：它的粗细/模式/尺寸只在这个面板里，收了就永远调不到（1.4.x 修过一次的老坑）。 */
+function closeInkPopAfterPick(){
+  if(typeof S!=="undefined"&&S.tool==="eraser")return;
+  closePop();
+}
+/* 官方 13 键笔工具栏展开/收起
+   1.4.184：弹色板时不再收起左侧工具栏，也不再弹底部的 13 键笔栏。
+   用户原话：「跳出颜色选择板的时候，最左边的工具栏会被隐藏，取消这一机制，让工具栏和颜色选择板共存」
+           「移除颜色选择面板从左侧弹出时同时出现在正下方的工具栏，不再显示该工具栏」。
+   底栏那 13 个键主工具栏里全都有（笔/橡皮/标尺/套索/撤销/重做），留着只是重复入口 +
+   一条横在脚下的挡板。DOM 保持原样（判据与快捷键仍引用它），只是不再显示。 */
 function expandInkUI(){
-  $("#toolbar").style.display="none";
-  $("#toolbar-pen").style.display="flex";
+  $("#toolbar").style.display="flex";
+  $("#toolbar-pen").style.display="none";
   const pop=$("#pop-ink");pop.classList.add("show");
   renderSwatches();renderSizes();renderInkActive();updateInkRows();
 }
@@ -19120,9 +19908,51 @@ function renderInkActive(){
   }
   renderPenStrip();
 }
-function openInkPop(kind){
+/* 1.4.185：色板贴着"那支笔"弹出
+   面板用独立的 `scale` 属性承载 --ink-k（0.62），布局盒 594×408，视觉盒只有 368×253。
+   直接把视觉坐标写进 left/top 会整块偏出去 (1-k)×宽/2 ≈ 113px —— 必须把缩放换算回来：
+   视觉左上 = 布局左上 + 原点偏移 × (1-k)，原点偏移直接读 getComputedStyle 解析后的
+   transform-origin（px 值）。这样 pop-b/pop-t/pop-l 三种锚点都不用各写一份。 */
+function inkAnchorBtn(){
+  if(S.tool==="eraser")return $("#t-eraser");
+  if(S.colorTool==="hl")return $("#t-hl");
+  const slot=S.penSlot;
+  const b=slot?document.querySelector('#toolbar .pen-chip[data-slot="'+slot+'"]'):null;
+  return b||document.querySelector("#toolbar .pen-chip.on")||document.querySelector("#toolbar .pen-chip")||$("#t-lasso");
+}
+function placeInkPop(btn){
+  const pop=$("#pop-ink");
+  if(!pop||!pop.classList.contains("show"))return;
+  /* 弹层原挂在 #page-canvas 里，那元素带 transform（页面切换动画）—— fixed 会相对它定位，
+     坐标整体偏几十像素。和 placePopNear 一样先挪到 body 顶层。 */
+  if(pop.parentElement&&pop.parentElement!==document.body)document.body.appendChild(pop);
+  btn=btn||inkAnchorBtn();
+  if(!btn)return;
+  pop.style.position="fixed";
+  pop.style.bottom="auto";pop.style.right="auto";pop.style.transform="none";
+  const cs=getComputedStyle(pop);
+  const k=parseFloat(cs.getPropertyValue("--ink-k"))||1;
+  const org=(cs.transformOrigin||"0px 0px").split(" ");
+  const ox=parseFloat(org[0])||0, oy=parseFloat(org[1])||0;
+  const wl=pop.offsetWidth||594, hl=pop.offsetHeight||408;
+  const vw=wl*k, vh=hl*k;                       /* 视觉尺寸 */
+  const r=btn.getBoundingClientRect();
+  const GAP=10;
+  let vx,vy;
+  if(S.tbPos==="left"){vx=r.right+GAP;vy=r.top+r.height/2-vh/2;}
+  else if(S.tbPos==="top"){vx=r.left;vy=r.bottom+GAP;}
+  else{vx=r.left;vy=r.top-vh-GAP;}
+  vx=Math.max(8,Math.min(window.innerWidth-vw-8,vx));
+  vy=Math.max(8,Math.min(window.innerHeight-vh-8,vy));
+  pop.style.left=Math.round(vx-ox*(1-k))+"px";
+  pop.style.top=Math.round(vy-oy*(1-k))+"px";
+}
+function openInkPop(kind,btn){
   S.colorTool=kind;
+  /* 1.4.185：画廊页没有画布可上色，别弹 */
+  if(typeof S!=="undefined"&&S.page!=="canvas")return;
   expandInkUI();
+  placeInkPop(btn);
 }
 
 /* 【历史记录 · 当前面板色板见下方】官方墨迹色板 15 色（微软官方确认"笔工具栏包括 15 种墨迹颜色、15 种荧光笔"）：
@@ -19180,7 +20010,7 @@ function renderSwatches(){
       const s=mk(curEff===kind,"fx");
       s.style.backgroundImage="url("+fxTexture(kind)+")";
       s.title=kind==="rainbow"?"彩虹笔":"银河笔";
-      s.onclick=()=>{S.effectPen=kind;const hit=Object.keys(PEN_SLOTS).find(k=>PEN_SLOTS[k].fx===kind);if(hit)S.penSlot=hit;storeCurSlot();renderSwatches();renderInkActive();renderPenStrip();savePenPrefs();};
+      s.onclick=()=>{S.effectPen=kind;const hit=Object.keys(PEN_SLOTS).find(k=>PEN_SLOTS[k].fx===kind);if(hit)S.penSlot=hit;storeCurSlot();renderSwatches();renderInkActive();renderPenStrip();savePenPrefs();closeInkPopAfterPick();};
       el.appendChild(s);
       return;
     }
@@ -19197,6 +20027,7 @@ function renderSwatches(){
       }
       storeCurSlot();
       renderSwatches();renderInkActive();renderSizes();renderPenStrip();savePenPrefs();
+      closeInkPopAfterPick();
     };
     el.appendChild(s);
   });
@@ -19256,7 +20087,7 @@ function renderSizes(){
       const d=document.createElement("span");
       d.className="sz-dot";d.style.width=p.dot+"px";d.style.height=p.dot+"px";
       b.appendChild(d);
-      b.onclick=()=>setInkSize(p.w);
+      b.onclick=()=>{setInkSize(p.w);closeInkPopAfterPick();};
       el.appendChild(b);
     });
     const sl=$("#fine-size");
@@ -19574,10 +20405,22 @@ let _penProbeLastAt=0,_penProbeBusy=false;
      否则每次窗口获得焦点、每 120s 都会白起一个 0.5~1s 的失败进程（沙箱/组策略环境下必踩）。 */
 let _penProbeFails=0,_penProbeMode="idle";
 
-/* 现在是否有数位板：探测结论为主，本会话真见过笔事件为辅（8 分钟窗口） */
+/* 现在是否有数位板：探测结论为主，本会话真见过笔事件为辅（8 分钟窗口），
+   再退一步用"这台机器用过数位板"的记忆（跨会话）。
+   1.4.185：只加第三条 —— 前两条一个字节没动；只有探测**成功**且明确说没有板子时才清零。 */
+let _penProbeSaysNo=false;          /* 最近一次成功探测明确报告"没有板子" */
 function penDeviceNow(){
   if(S.penDevice===true)return true;
-  return _penSeenAt>0&&(Date.now()-_penSeenAt)<8*60*1000;
+  if(_penSeenAt>0&&(Date.now()-_penSeenAt)<8*60*1000)return true;
+  if(S.penRemember===true&&!_penProbeSaysNo)return true;
+  return false;
+}
+/* 真见到笔 → 记住这台机器有板子（跨会话，只在第一次落盘） */
+function rememberPen(){
+  if(S.penRemember===true)return;
+  S.penRemember=true;_penProbeSaysNo=false;
+  try{savePenPrefs();}catch(e){}
+  try{penPaintSetting();}catch(e){}   /* 设置面板开着时，状态说明跟着变 */
 }
 /* 这个鼠标左键该不该变成平移 */
 function penPanActive(){
@@ -19603,6 +20446,10 @@ async function penProbe(force){
       S.penNames=(r.devices||[]).map(d=>d.name);
       /* 探测说"没有板子"→ 立刻清掉兜底窗口，保证断开后马上恢复绘制 */
       if(!S.penDevice)_penSeenAt=0;
+      /* 1.4.185：成功的探测是唯一的"否决权"来源 —— 说没有就把跨会话记忆也清掉
+         （用户真拔了板子，鼠标要能画）；说有没有则记下来。 */
+      if(S.penDevice){_penProbeSaysNo=false;rememberPen();}
+      else if(S.penRemember===true){S.penRemember=false;_penProbeSaysNo=true;try{savePenPrefs();}catch(e){}}
     }else{
       _penProbeFails++;
       if(_penProbeFails>=2){
@@ -19632,13 +20479,20 @@ function penPaintSetting(){
   let t="";
   if(!on)t="当前关闭：鼠标左键始终按所选工具工作（笔始终绘制）。";
   else if(penDeviceNow())t="已检测到数位板"+(names.length?"（"+names.slice(0,2).join("、")+"）":"（依据：本会话用过笔）")+"：笔工具下鼠标左键拖动＝平移画布，笔照常绘制；按住 Alt（或 Shift）用左键可临时绘制。";
-  else if(_penProbeMode==="failed")t="系统检测不可用 —— 已改为根据笔的使用自动判断：用笔写过一次即生效，停用笔 8 分钟后恢复原绘制行为。当前不影响鼠标。";
+  else if(_penProbeMode==="failed")t="系统检测不可用 —— 已改为按笔的使用记录判断：这台机器用过笔就一直生效（跨启动记住），不会因为重启而失效。";
+  else if(S.penRemember===true)t="已记住这台机器用过数位板：笔工具下鼠标左键拖动＝平移画布，笔照常绘制；按住 Alt（或 Shift）用左键可临时绘制。";
   else t="未检测到数位板：当前不影响鼠标。插入数位板后会自动生效（切回本窗口或点“立即检测”）。";
   h.textContent=t;
 }
 /* 诊断 / 回归口：直接设定"有没有板子"，用来模拟插拔（不必真拔硬件） */
-window.__penDeviceSet=(v,names)=>{S.penDevice=!!v;S.penNames=names||(v?["(mock)"]:[]);if(!v)_penSeenAt=0;penPaintSetting();return S.penDevice;};
-window.__penPanState=()=>({on:S.penMousePan!==false,device:S.penDevice===true,seen:_penSeenAt>0,active:penPanActive(),names:(S.penNames||[]).slice(0,4),tool:S.tool,mode:_penProbeMode,page:S.page});
+window.__penDeviceSet=(v,names)=>{
+  S.penDevice=!!v;S.penNames=names||(v?["(mock)"]:[]);
+  if(!v)_penSeenAt=0;
+  /* 1.4.185：模拟插拔 = 相当于一次"成功的探测结论"，跨会话记忆跟着走 */
+  S.penRemember=!!v;_penProbeSaysNo=!v;
+  penPaintSetting();return S.penDevice;
+};
+window.__penPanState=()=>({on:S.penMousePan!==false,device:S.penDevice===true,seen:_penSeenAt>0,active:penPanActive(),names:(S.penNames||[]).slice(0,4),tool:S.tool,mode:_penProbeMode,page:S.page,remember:S.penRemember===true,saysNo:_penProbeSaysNo});
 
 /* 探测时机：启动 2.5s（避开首屏）+ 窗口重新获得焦点（插拔常伴随切窗口）+ 每 120s。
    ⚠ 自动化（带调试端口）**不自动探测** —— 每次探测要起一个子进程，会打断对时序敏感的套件
@@ -19742,6 +20596,7 @@ holder.addEventListener("pointerdown",e=>{
   if(isPenEvt(e)){
     S._penDown=true; S._penSeen=Date.now();
     _penSeenAt=Date.now();     /* 1.4.77：真见到笔 = 一定有板子（探测还没跑完时靠它兜底） */
+    rememberPen();             /* 1.4.185：并且记住（跨启动），下次打开软件不用先写一笔 */
     penPreviewHide();
     if((e.buttons&1)||(e.pressure||0)>0) penQuietOn();
   }
@@ -20343,10 +21198,7 @@ holder.addEventListener("pointercancel",e=>{
       /* 1.4.56：压【擦后】当前状态（见 snapObjsShared 注释），不再用擦前的 eraseSnapshot。 */
       const entry=snapObjsShared();
       eraseSnapDrop();
-      S.history=S.history.slice(0,S.histIdx+1);
-      S.history.push(entry);
-      if(S.history.length>HIST_MAX)S.history.shift();
-      S.histIdx=S.history.length-1;
+      histPushEntry(entry);
       S.eraserChanged=false;eraseSnapshot=null;
       scheduleSave();   /* 擦除是数据变更，松手就要排一次落盘（此前完全没排，断电/崩溃会丢） */
     }else eraseSnapDrop();
@@ -20458,10 +21310,7 @@ function onPointerUp(e){
       /* 1.4.56：压【擦后】当前状态（见 snapObjsShared 注释），不再用擦前的 eraseSnapshot。 */
       const entry=snapObjsShared();
       eraseSnapDrop();
-      S.history=S.history.slice(0,S.histIdx+1);
-      S.history.push(entry);
-      if(S.history.length>HIST_MAX)S.history.shift();
-      S.histIdx=S.history.length-1;
+      histPushEntry(entry);
       S.eraserChanged=false;eraseSnapshot=null;
       scheduleSave();   /* 擦除是数据变更，松手就要排一次落盘（此前完全没排，断电/崩溃会丢） */
     }else eraseSnapDrop();
@@ -20521,8 +21370,8 @@ function onPointerUp(e){
           if(o.moveX||o.moveY){let dx=o.moveX||0,dy=o.moveY||0;o.points=o.points.map(q=>Object.assign({},q,{x:q.x+dx,y:q.y+dy,p:q.p==null?0.5:q.p}));shiftEraseMask(o,dx,dy);delete o.moveX;delete o.moveY;delete o.pt0;delete o.bx;delete o.by;delete o.bw;delete o.bh;}
         }else if(o.mx||o.my){let dx=o.mx||0,dy=o.my||0;/* 同上：不再二次取整，预览=提交一致 */
           if(o.type==="group"){
-            o.children.forEach(c=>{if(c.type==="stroke"){c.points=c.points.map(q=>Object.assign({},q,{x:q.x+dx,y:q.y+dy,p:q.p==null?0.5:q.p}));shiftEraseMask(c,dx,dy);}else{c.x+=dx;c.y+=dy;if(c.type==="svgpath"&&c.m){c.m[4]+=dx;c.m[5]+=dy;syncSvgBox(c);}}});
-          }else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;syncSvgBox(o);}}
+            o.children.forEach(c=>{if(c.type==="stroke"){c.points=c.points.map(q=>Object.assign({},q,{x:q.x+dx,y:q.y+dy,p:q.p==null?0.5:q.p}));shiftEraseMask(c,dx,dy);}else{c.x+=dx;c.y+=dy;if(c.type==="svgpath"&&c.m){c.m[4]+=dx;c.m[5]+=dy;syncSvgBox(c);}shiftEraseMask(c,dx,dy);}});
+          }else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;syncSvgBox(o);}shiftEraseMask(o,dx,dy);}
           delete o.mx;delete o.my;}
       });
     });
@@ -21702,7 +22551,10 @@ function pruneMaskedGhosts(list,budgetMs){
   let i=0,out=false;
   for(;i<arr.length;i++){
     const o=arr[i];
-    if(o&&o.type==="stroke"&&o.eraseMask&&o.eraseMask.length&&strokeInkFullyMasked(o))dead.push(o);
+    if(o&&o.eraseMask&&o.eraseMask.length){
+      if(o.type==="stroke"){if(strokeInkFullyMasked(o))dead.push(o);}
+      else if(o.type==="shape"){if(shapeInkFullyMasked(o))dead.push(o);}
+    }
     /* 每 16 条看一次表：performance.now() 本身在热点里也不是免费的 */
     if(budgetMs&&(i&15)===15&&performance.now()-t0>budgetMs){out=true;break;}
   }
@@ -22027,6 +22879,67 @@ function segsOfStroke(o,pts){
      松手时用整段轨迹一次性做矢量切分】—— 缺口语义、可编辑性都保留。
    only：收尾切分时只处理这一批笔画（拖动中被碰到的那些），
      并且把橡皮线段表按笔画的包围盒再筛一次（否则 3000 段 × 300 笔 = 百万级）。 */
+/* 把一批圆盘并进某个对象的擦除遮罩（按 step 抽稀避免圆盘爆炸；上限 3000 保护渲染）。
+   1.4.190：从 eraseLive 的笔画分支提到顶层 —— 形状的部分擦除用的是同一套遮罩。 */
+function emAddDisks(target,list,r,step){
+  let n=0;
+  for(let j=0;j<list.length;j++){
+    const q=list[j];
+    if(target.length>=3000)break;
+    const lp=target.length?target[target.length-1]:null;
+    if(lp&&Math.hypot(q.x-lp.x,q.y-lp.y)<step*0.5)continue;
+    target.push({x:q.x,y:q.y,r:r});
+    addEraseDirty(q.x-r-1,q.y-r-1,q.x+r+1,q.y+r+1);
+    n++;
+  }
+  return n;
+}
+/* 形状"墨被整条挖空"判定（1.4.190）：轮廓上每个采样点的【整个墨圈】都落进某个圆盘才算。
+   口径与 strokeInkFullyMasked 一致（need = r - 半宽 - 0.25 余量）——
+   宁可漏删，也绝不把还有可见像素的形状删掉。有填充的形状不参与（内部可能还有色块）。 */
+function shapeInkFullyMasked(o){
+  if(!o||o.type!=="shape")return false;
+  const m=o.eraseMask;
+  if(!Array.isArray(m)||!m.length)return false;
+  if(o.fill&&o.fill!=="transparent")return false;
+  const g=shapePolys(o);
+  if(!g.segs.length)return false;
+  const hw=Math.max(0.25,Math.max(1,o.width||2)/2);
+  let bx0=Infinity,by0=Infinity,bx1=-Infinity,by1=-Infinity;
+  for(let j=0;j<m.length;j++){
+    const dd=m[j];
+    if(!dd||!(dd.r>0))continue;
+    if(dd.x-dd.r<bx0)bx0=dd.x-dd.r;
+    if(dd.x+dd.r>bx1)bx1=dd.x+dd.r;
+    if(dd.y-dd.r<by0)by0=dd.y-dd.r;
+    if(dd.y+dd.r>by1)by1=dd.y+dd.r;
+  }
+  if(!(bx1>bx0))return false;
+  bx0+=hw+0.25;bx1-=hw+0.25;by0+=hw+0.25;by1-=hw+0.25;
+  if(!(bx1>bx0&&by1>by0))return false;
+  const step=Math.min(1.5,Math.max(0.4,hw*0.6));
+  const okPt=(x,y)=>{
+    if(x<bx0||x>bx1||y<by0||y>by1)return false;
+    for(let j=0;j<m.length;j++){
+      const dd=m[j];
+      const need=dd.r-hw-0.25;
+      if(need<=0)continue;
+      const dx=x-dd.x,dy=y-dd.y;
+      if(dx*dx+dy*dy<=need*need)return true;
+    }
+    return false;
+  };
+  for(let k=0;k<g.segs.length;k++){
+    const e=g.segs[k];
+    const L=Math.hypot(e.bx-e.ax,e.by-e.ay);
+    const n=Math.max(1,Math.ceil(L/step));
+    for(let i=0;i<=n;i++){
+      const t=i/n;
+      if(!okPt(e.ax+(e.bx-e.ax)*t,e.ay+(e.by-e.ay)*t))return false;
+    }
+  }
+  return true;
+}
 function eraseLive(path,r,noCut,only,cutOnly){
   if(!path||!path.length)return;
   /* 收尾切分的时间预算：极密的板子上（一页手写 + 大橡皮横扫，被碰笔画 300+）
@@ -22191,20 +23104,8 @@ function eraseLive(path,r,noCut,only,cutOnly){
       const Lc=Math.sqrt(Math.max(0,r*r-dmin*dmin));
       const L2=(dmin+hw<r)?Math.sqrt(Math.max(0,r*r-(dmin+hw)*(dmin+hw))):0;
       const allowCut=!noCut&&(dmin<r-0.5)&&((Lc-L2)<=1.5);
-      /* 把一批圆盘并进遮罩（按 capStep 抽稀，避免圆盘爆炸；上限 3000 保护渲染） */
-      const maskAdd=(target,list)=>{
-        let n=0;
-        for(let j=0;j<list.length;j++){
-          const q=list[j];
-          if(target.length>=3000)break;
-          const lp=target.length?target[target.length-1]:null;
-          if(lp&&Math.hypot(q.x-lp.x,q.y-lp.y)<capStep*0.5)continue;
-          target.push({x:q.x,y:q.y,r});
-          addEraseDirty(q.x-r-1,q.y-r-1,q.x+r+1,q.y+r+1);
-          n++;
-        }
-        return n;
-      };
+      /* 1.4.190：实现提到顶层 emAddDisks（形状也要用），这里只留同名局部别名 */
+      const maskAdd=(target,list)=>emAddDisks(target,list,r,capStep);
 
       /* ---- 步骤 1：只在"切了也不会多删"的前提下把笔画断成两段 ---- */
       const pieces=[];
@@ -22310,6 +23211,34 @@ function eraseLive(path,r,noCut,only,cutOnly){
       const mask=o.eraseMask||(o.eraseMask=[]);
       if(maskAdd(mask,disks))S.eraserChanged=true;
 
+    }
+    if(o.type==="shape"&&S.eraserMode!=="obj"){
+      /* ===== 1.4.190：形状的部分擦除（与墨迹同一套胶囊遮罩）=====
+         命中 = 橡皮圆盘中心到【轮廓】的距离 ≤ r + 描边半宽，或（有填充时）落在填充内；
+         缺口由 destination-out 挖圆盘，所以"擦到哪消失到哪"，不会整条不见。
+         `only`（松手切分那一遍）里只有笔迹，形状的遮罩在拖动时已经挖好，这里不做事。 */
+      const b=objBounds(o);
+      const hw=Math.max(1,o.width||2)/2;
+      const reach=r+hw;
+      if(b.x+b.w<px0-reach||b.y+b.h<py0-reach||b.x>px1+reach||b.y>py1+reach)continue;
+      const g=shapePolys(o);
+      const filled=!!(o.fill&&o.fill!=="transparent");
+      const rlim=reach+0.4,rlim2=rlim*rlim;
+      const disks=[];
+      for(let j=0;j<capPts.length;j++){
+        const q=capPts[j];
+        const ax=q.x<b.x?b.x-q.x:(q.x>b.x+b.w?q.x-(b.x+b.w):0);
+        const ay=q.y<b.y?b.y-q.y:(q.y>b.y+b.h?q.y-(b.y+b.h):0);
+        if(ax*ax+ay*ay>rlim2)continue;
+        if(distToSegsSmooth(q.x,q.y,g.segs)>reach&&!(filled&&shapeInside(o,q.x,q.y)))continue;
+        disks.push({x:q.x,y:q.y,r:r});
+      }
+      if(!disks.length)continue;
+      /* 与笔迹一致：动手之前先给这个形状留撤销快照（遮罩是就地 push 的） */
+      eraseSnapHold(o);
+      const mask=o.eraseMask||(o.eraseMask=[]);
+      if(emAddDisks(mask,disks,r,capStep))S.eraserChanged=true;
+      continue;
     }
     if((o.type==="image"&&!S.protectImported)||(S.eraserMode==="obj"&&(o.type==="shape"||o.type==="note"||o.type==="text"||o.type==="table"||o.type==="sticker"||o.type==="connector"||o.type==="timer"||o.type==="group"))){
       /* 官方对象橡皮：擦除路径线段碰到对象边界框即整对象删除（线段距离判定，非仅端点——
@@ -25006,6 +25935,29 @@ function boundsAll(){
   const pad=2;
   return pixelSnapRect({x:minX-pad,y:minY-pad,w:maxX-minX+pad*2,h:maxY-minY+pad*2});
 }
+/* 1.4.180：导出前统一等图片就绪。
+   renderPNGCanvas 对「img 还没解码完」的对象是直接 continue（旧行为：静默丢图）。
+   屏幕上那张图可能只差几十毫秒，用户点导出却正好撞上这个窗口 —— 导出图里少一块，
+   看起来像「导出 bug」，其实只是没等。最多等 ms 毫秒，超时也照常导出（不卡死用户），
+   返回仍未就绪的张数，由调用方提示。 */
+function exportImageList(){
+  const out=[];
+  const walk=list=>{ (list||[]).forEach(o=>{ if(!o)return; if(o.type==="image")out.push(o); else if(o.type==="group"&&o.children)walk(o.children); }); };
+  walk(S.objs);
+  return out;
+}
+async function awaitExportImages(ms){
+  const list=exportImageList();
+  if(!list.length)return 0;
+  const pending=()=>list.filter(o=>!(o.imgLoaded&&o.img));
+  if(!pending().length)return 0;
+  const t0=Date.now();
+  while(pending().length&&Date.now()-t0<(ms||3000)){
+    pending().forEach(o=>{try{ensureImg(o);}catch(e){}});
+    await new Promise(r=>setTimeout(r,80));
+  }
+  return pending().length;
+}
 function renderPNGCanvas(range,res,opt){
   /* 1.4.26：加了可选的 opt（默认不影响导出 PNG 的既有行为）：
      · list      —— 只渲染这些对象（复制为图片用）
@@ -25035,7 +25987,10 @@ function renderPNGCanvas(range,res,opt){
     b=range==="view"
       ?{x:S.pan.x/S.zoom,y:S.pan.y/S.zoom,w:cvW/S.zoom,h:cvH/S.zoom}
       :boundsAll();
-    if(S.expCrop)b={x:S.expCrop.x,y:S.expCrop.y,w:S.expCrop.w,h:S.expCrop.h};
+    /* 1.4.180：裁切只在「全部内容」下生效。
+       用户手动框完、又把范围切回「当前视图」时，旧写法让裁切盖掉视图范围，
+       导出的既不是视图、也不是他刚框的那块（框还按旧视图算）。控件语义优先。 */
+    if(S.expCrop&&range!=="view")b={x:S.expCrop.x,y:S.expCrop.y,w:S.expCrop.w,h:S.expCrop.h};
   }
   /* 1.4.28：无论走哪条路（全部内容 / 当前视图 / 自动裁切 / 手动裁切 / 复制为图片），
      先把世界矩形对齐到整像素。否则 "0.5px 起点 + 非整数倍率" 会在内容边缘留一条
@@ -25119,7 +26074,7 @@ function renderPNGCanvas(range,res,opt){
       :(1.25/Math.max(1,window.devicePixelRatio||1)/2);
     window._inkRaw=false;
     S.zoom=s;S.pan={x:-b.x*s,y:-b.y*s};
-    cvW=W/s;cvH=H/s;
+    cvW=W;cvH=H;   /* 1.4.179：导出空间里的"视口"就是画布本身（W×H 个画布 px），不是世界尺寸。drawText 拿 cvW/cvH 判"整块在视野外就跳过"，而这里 scrPt() 给的落点是 world*s+pan ∈ [0,H]；旧写法 cvW=W/s、cvH=H/s 只在 s≤1 时凑巧成立 —— s>1（内容长边 < 导出分辨率，用户填 8000 导一块不大的板就是这种情况）时 H/s = 内容高 < H，于是 y 超过"内容高"的文本 100% 被当成视野外整段跳过：导出的 PNG 上半截有正文、下半截只剩矢量线条（墨迹不走这条判据）。判据 build/verify/check-expcvh.js（s≈7 时旧版从 H/7 往下一个字都没有）。 */
     _glPlanCur={mode:"off",on:false};
     /* 坐标空间说明（这里踩过坑）：
        所有绘制函数都用 scrPt() = world*S.zoom + S.pan，即它们【自己】会把世界坐标
@@ -25785,8 +26740,11 @@ $("#modal-imgfix").addEventListener("click",e=>{
   }
 });
 /* 导出入口：拿到与画布一致的位图后再交系统保存（渲染与"怎么存"解耦，便于回归脚本读像素） */
-function exportPNG(range,res){
-  const c=renderPNGCanvas(range,res);
+async function exportPNG(range,res,opt){
+  const missImg=await awaitExportImages(3000);
+  /* 1.4.181：透明背景。opt.transparent 这条链路 renderPNGCanvas 一直支持（复制为图片在用），
+     只是导出弹窗没暴露 —— 现在勾上就整幅不铺底色、不画网格，只留内容本身。 */
+  const c=renderPNGCanvas(range,res,opt||{});
   /* 分辨率被画布上限压下来了 → 必须告诉用户实际导出多大，否则会以为"设置没生效" */
   if(S._expClamped)toast("分辨率已按画布上限调整为 "+Math.max(c.width,c.height)+"px（再大就画不出来了）");
   c.toBlob(bl=>{
@@ -25795,7 +26753,10 @@ function exportPNG(range,res){
       fr.onload=()=>{
         const b64=String(fr.result).split(",")[1];
         window.saveFileBridge.save({defaultName:wbSafeName(S.boardName,"白板")+".png",base64:b64}).then(r=>{
-          if(r&&r.ok)toast("已保存到 "+r.path);
+          if(r&&r.ok){
+            toast("已保存到 "+r.path);
+            if(missImg)setTimeout(()=>toast("有 "+missImg+" 张图片还没加载好，这次没有画进去"),1500);
+          }
           else if(r&&r.canceled)toast("已取消导出");
           else toast("导出失败："+(r&&r.error||"未知错误"));
         }).catch(e=>toast("导出失败："+(e&&e.message||e)));
@@ -25807,6 +26768,7 @@ function exportPNG(range,res){
     a.href=URL.createObjectURL(bl);a.download=wbSafeName(S.boardName,"白板")+".png";a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     toast("已导出 PNG");
+    if(missImg)setTimeout(()=>toast("有 "+missImg+" 张图片还没加载好，这次没有画进去"),1500);
   });
 }
 /* 导出 SVG：按 z 序输出（"置于顶层"只改 z 不改数组序，按数组序导出会丢层级）。
@@ -25827,12 +26789,23 @@ function exportPNG(range,res){
    `data-wb-ink` 仍然照带原始点云，所以"再导入仍是可编辑笔画"这条回环不受影响
    （`wbsvg.js` 只认这个属性，不看标签名）。 */
 function svgSegsToD(segs){
+  /* 1.4.192：轮廓按 0.18~1 世界 px 采样，99~100% 的段曲率小到"弦高 < 0.02px"
+     （实测：p95 ≤ 0.0033px；只有端帽那 2~4 段半圆到 0.58~3.77px）。
+     这类段写成 C 与写成 L 的像素差在这 0.02px 以内（放大 50 倍才 1px），
+     而 C 要 6 个坐标、L 只要 2 个 —— 直接换 L，SVG/PDF 矢量体积 -67%。
+     判据：三次贝塞尔 t=0.5 处到弦的距离（弦高）= 它"看起来有多弯"的度量，
+     阈值 0.02² = 4e-4（写成平方距离，省一次开方）。端帽保留 C。 */
   if(!segs||!segs.length)return "";
-  let d="";
+  let d="",px=0,py=0;
   for(let i=0;i<segs.length;i++){
     const s=segs[i];
-    if(s[0]==="M")d+="M"+s[1].toFixed(2)+" "+s[2].toFixed(2);
-    else d+="C"+s[1].toFixed(2)+" "+s[2].toFixed(2)+" "+s[3].toFixed(2)+" "+s[4].toFixed(2)+" "+s[5].toFixed(2)+" "+s[6].toFixed(2);
+    if(s[0]==="M"){px=s[1];py=s[2];d+="M"+s[1].toFixed(2)+" "+s[2].toFixed(2);continue;}
+    const c1x=s[1],c1y=s[2],c2x=s[3],c2y=s[4],x=s[5],y=s[6];
+    const qx=(px+3*c1x+3*c2x+x)/8,qy=(py+3*c1y+3*c2y+y)/8;
+    const hx=qx-(px+x)/2,hy=qy-(py+y)/2;
+    if(hx*hx+hy*hy<4e-4)d+="L"+x.toFixed(2)+" "+y.toFixed(2);
+    else d+="C"+c1x.toFixed(2)+" "+c1y.toFixed(2)+" "+c2x.toFixed(2)+" "+c2y.toFixed(2)+" "+x.toFixed(2)+" "+y.toFixed(2);
+    px=x;py=y;
   }
   return d?d+"Z":"";                 /* 轮廓环：与 segPath 的 closePath 一致 */
 }
@@ -25849,7 +26822,9 @@ function svgEraseMask(o,defs){
      结果擦除区左右那两段笔迹整段消失（实测：导出栅格化后左右取样都是纯白）。
      所以范围取笔画包围盒 ∪ 擦除盒，再外扩一点。 */
   const bb=objBounds(o);
-  const pad=4;
+  /* 形状的包围盒是【几何框】，描边还会往外扩半个线宽；mask 范围之外的像素会被整块遮掉
+     （1.4.65 踩过一次），所以这里把描边算进 pad。 */
+  const pad=4+((o.type==="shape")?Math.max(1,o.width||2)/2:0);
   /* 包围盒取不到（未算过 bounds 的脏数据）时退回擦除盒，别把 NaN 写进 mask 属性。 */
   const bx0=isFinite(bb.x)?bb.x:eb.x0, by0=isFinite(bb.y)?bb.y:eb.y0;
   const bx1=isFinite(bb.x)?bb.x+bb.w:eb.x1, by1=isFinite(bb.y)?bb.y+bb.h:eb.y1;
@@ -25917,7 +26892,12 @@ function buildSVG(opt){
   try{
   /* 1.4.28：与 PNG 导出同口径 —— 边界对齐整像素；背景矩形与 viewBox 完全重合
      （原来是 x-5 / w+10，四周凭空多出 5px，这就是用户说的"导出留白"之一）。 */
-  const b=pixelSnapRect(S.expCrop||boundsAll());
+  /* 1.4.180：SVG/PDF 也认「当前视图」。旧写法永远取 expCrop||boundsAll()，
+     用户在导出框里选「当前视图」导 SVG 仍然是整块板 —— 控件形同虚设。 */
+  const vbView=(opt&&opt.range==="view")
+    ?{x:S.pan.x/S.zoom,y:S.pan.y/S.zoom,w:cvW/S.zoom,h:cvH/S.zoom}
+    :null;
+  const b=pixelSnapRect((S.expCrop&&!(opt&&opt.range==="view"))?S.expCrop:(vbView||boundsAll()));
   const parts=[`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${b.w}" height="${b.h}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">`];
   parts.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${S.bg}" data-wb-bg="1"/>`);
   /* 1.4.15：渐变（渐变填充的导入图形）要写成 <defs> 里的真实 gradient，
@@ -25957,7 +26937,11 @@ function buildSVG(opt){
       const lh=(o.fontSize||18)*1.25;
       const ff=(o.fontFamily||"Segoe UI");
       const fw=(o.fontWeight||"400");
-      ln.forEach((t,i)=>out.push(`<text x="${o.x}" y="${_svgNum(o.y+(i+1)*lh)}" font-size="${o.fontSize||18}" font-family="${escXml(ff)}" font-weight="${fw}" fill="${o.color||"#1f1f1f"}">${escXml(t)}</text>`));
+      /* 1.4.180：drawText 用 globalAlpha=opacity；SVG 以前完全没写 → 半透明文字导出变实心。
+         xml:space="preserve" 保住行首/行间的连续空格（XML 默认会折叠）。 */
+      const op=(o.opacity==null?1:o.opacity);
+      const opAttr=(op!==1)?` opacity="${_svgNum(op)}"`:"";
+      ln.forEach((t,i)=>out.push(`<text x="${o.x}" y="${_svgNum(o.y+(i+1)*lh)}" font-size="${o.fontSize||18}" font-family="${escXml(ff)}" font-weight="${fw}" fill="${o.color||'#1f1f1f'}" xml:space="preserve"${opAttr}>${escXml(t)}</text>`));
     }else if(o.type==="image"){
       /* 尺寸唯一权威 = imgBox（见硬约束 50），否则 o.w/o.h 缺失时会写出 width="undefined"。 */
       const bx=imgBox(o);
@@ -25978,8 +26962,25 @@ function buildSVG(opt){
       const cw=Math.max(1,o.width||1.5);
       out.push(`<line x1="${pa.x.toFixed(2)}" y1="${pa.y.toFixed(2)}" x2="${pb.x.toFixed(2)}" y2="${pb.y.toFixed(2)}" stroke="${o.color||"#1f1f1f"}" stroke-width="${cw}" stroke-linecap="round"/>`);
     }else if(o.type==="shape"){
-      const sp=svgShapeElem(o);
-      if(sp)out.push(sp);
+      /* 1.4.190：形状现在可以被局部擦除 —— 导出必须带同一个遮罩，否则擦掉的缺口原样复活。
+         属性只能加在【开头那个标签】上（arrow 是 <g>…</g>，加在末尾的 '>' 会写坏闭合标签）。 */
+      let sp=svgShapeElem(o);
+      if(sp){
+        const mk=svgEraseMask(o,defs);
+        if(mk){
+          /* 1.4.191：属性必须插在【标签结束】之前，而不是替换第一个 ">"。
+             svgShapeElem 返回的是自闭合标签（`<rect .../>`，arrow 是 `<g ...>`），
+             直接 replace(">") 会得到 `<rect ... / mask="url(#wbem1)">` ——
+             XML 非法（严格解析报 "Unexpected token inside opening tag: /"），
+             而且 mask 根本没挂到元素上：导出 SVG / 矢量 PDF 里擦掉的缺口会原样复活。 */
+          const i=sp.indexOf(">");
+          const head=sp.slice(0,i),tail=sp.slice(i);
+          sp=head.endsWith("/")
+            ?head.slice(0,-1).replace(/\s+$/,"")+` mask="${mk}"`+"/"+tail
+            :head+` mask="${mk}"`+tail;
+        }
+        out.push(sp);
+      }
     }else if(o.type==="note"){
       out.push(`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="${NOTE_COLORS[o.color]||o.color||"#FFF1C9"}" stroke="rgba(0,0,0,.12)"/>`);
       if(o.text){const ln=String(o.text).split("\n");
@@ -26030,12 +27031,17 @@ function buildSVG(opt){
   });
   if(defs.length)parts.splice(2,0,`<defs>${defs.join("")}</defs>`);   /* 下标 2 = 紧跟背景矩形之后 */
   parts.push("</svg>");
+  /* 1.4.181：PDF 分页要复用同一份内容（每页 <use> 引用一个 <g>），所以只取内层 ——
+     外层 <svg> 与背景矩形由分页器按页生成。整份 XML 只出现一次，
+     否则 40 页就会把几十 MB 的路径数据复制 40 遍（printToPDF 直接崩）。 */
+  if(opt&&opt.inner)return {body:parts.slice(2,parts.length-1).join(""),bb:b};
   return parts.join("");
   }finally{window._inkRaw=_rawPrev;window._inkExpWmin=_expPrev;}
 }
-function exportSVG(){
-  download(buildSVG(),wbSafeName(S.boardName,"白板")+".svg","image/svg+xml");
-  toast("已导出 SVG（可再导入本软件编辑）");
+async function exportSVG(range){
+  const missImg=await awaitExportImages(3000);
+  download(buildSVG({range:range}),wbSafeName(S.boardName,"白板")+".svg","image/svg+xml");
+  toast("已导出 SVG（可再导入本软件编辑）"+(missImg?"；有 "+missImg+" 张图片还没加载好，已跳过":""));
 }
 /* ===== 1.4.73：导出 PDF（矢量）=====
    用户要的是"能直接打印/发资料的成品"，PNG 放大就糊、SVG 有些软件打不开。
@@ -26044,29 +27050,203 @@ function exportSVG(){
    主进程用隐藏窗口打印。因为页面里就是矢量 SVG，PDF 里的线条/文字仍是矢量的 ——
    放大到 800% 也不会糊（这与"导出 PNG 再塞进 PDF"是本质区别）。
    ⚠ 版面由 buildSVG 决定（它的包围盒已经裁掉透明/空白，与本机导出一致）。 */
-async function exportPDF(){
+/* ===== 1.4.181：PDF 分页 =====
+   用户原话：「竖向很长的板导出的 PDF 就是一张好几米的长条，翻页和打印都没法用」。
+   三条硬约束决定了这里的形状：
+   ① @page 只能声明一个尺寸 ⇒ 所有页页高必须相同，于是页高按内容高【等分】；
+   ② 切点只许向【后】浮（理想点 +0 ~ +0.22 页高）：
+      向前浮会让"上一页终点"够不到下一页起点，出现整段内容在 PDF 里消失 —— 比切在正文中间更糟；
+      向后浮只是相邻两页重叠一小段（该段内容重复出现一次），不会缺。
+   ③ 内容只出现一次：`<g id="WBPG">` 由每页 `<use>` 引用，不是复制 N 份。 */
+const PDF_PAGE_A4=1123/794;        /* A4 竖版高宽比 ≈1.414 */
+const PDF_PAGE_MAXSIDE=19000;      /* PDF MediaBox 上限 200in = 19200 CSS px */
+function pdfPageCutY(boxes,y0,y1,ideal){
+  let best=Math.round(ideal),bestScore=Infinity;
+  const step=Math.max(1,Math.min(6,Math.round(Math.max(1,y1-y0)/200)));
+  for(let y=Math.round(y0);y<=y1;y+=step){
+    let sc=0;
+    for(let i=0;i<boxes.length;i++){
+      const bb=boxes[i];
+      if(y>bb.y-2&&y<bb.y+bb.h+2)sc+=bb.h;
+    }
+    if(sc<bestScore-1e-9||(Math.abs(sc-bestScore)<=1e-9&&Math.abs(y-ideal)<Math.abs(best-ideal))){bestScore=sc;best=y;}
+  }
+  return best;
+}
+/* ===== 1.4.182：分页几何只算一次，矢量版与图片版共用 =====
+   两版必须在同一刀上切开 —— 否则「同一次导出换个形态」得到的分页不一样，
+   用户没法拿两份文件对照。 */
+function pdfPlanBox(range){
+  const vbView=(range==="view")
+    ?{x:S.pan.x/S.zoom,y:S.pan.y/S.zoom,w:cvW/S.zoom,h:cvH/S.zoom}
+    :null;
+  return pixelSnapRect((S.expCrop&&range!=="view")?S.expCrop:(vbView||boundsAll()));
+}
+function pdfPagePlan(range,pageMode){
+  const bb=pdfPlanBox(range);
+  const w=Math.max(1,bb.w),h=Math.max(1,bb.h);
+  let n=1;
+  if(pageMode!=="fit"){
+    n=Math.max(1,Math.ceil(h/(w*PDF_PAGE_A4)-1e-6));
+    if(n>24)n=24;                  /* 页数上限：极细长的板宁可每页高一点，也别导出几十页 1 英寸宽的小纸片 */
+  }
+  const Hp=h/n;                    /* 页高统一：@page 只有一个尺寸，最后一页留白 */
+  const cuts=[bb.y];
+  if(n>1){
+    /* 切点候选排除两类：图片（切了也避不开）、跨整页的对象
+       （导入的 Word 页底色常是一整页矩形，它覆盖每个候选点 ⇒ 每一处都"不空"，避让完全失效） */
+    const boxes=[];
+    (S.objs||[]).forEach(o=>{
+      try{
+        if(!objVisible(o))return;
+        if(o.type==="image")return;
+        const b2=objVBounds(o);
+        if(!b2||!(b2.h>0))return;
+        if(b2.h>=Hp*0.9)return;
+        boxes.push(b2);
+      }catch(e){}
+    });
+    for(let i=1;i<n;i++){
+      const ideal=bb.y+i*Hp;
+      let c=pdfPageCutY(boxes,ideal,Math.min(bb.y+h,ideal+Hp*0.22),ideal);
+      if(!(c>ideal))c=ideal;       /* 只许向后浮（见 pdfPageCutY 上方说明） */
+      if(c>bb.y+h)c=bb.y+h;
+      cuts.push(c);
+    }
+  }
+  /* 单页世界尺寸超过 MediaBox 上限时整体缩放（viewBox 是世界坐标、svg 尺寸是像素，自动等比） */
+  const sc=Math.min(1,PDF_PAGE_MAXSIDE/w,PDF_PAGE_MAXSIDE/Hp);
+  return {bb:bb,w:w,h:h,n:n,Hp:Hp,cuts:cuts,scale:sc,pw:Math.round(w*sc),ph:Math.round(Hp*sc)};
+}
+function buildPDFPagesHTML(range,pageMode){
+  let got=null;
+  try{ got=buildSVG({print:true,range:range,inner:true}); }catch(e){ return null; }
+  if(!got||!got.body)return null;
+  const plan=pdfPagePlan(range,pageMode);
+  const bb=plan.bb,w=plan.w,Hp=plan.Hp,cuts=plan.cuts,pw=plan.pw,ph=plan.ph,n=plan.n;
+  const pages=[];
+  for(let i=0;i<n;i++){
+    pages.push('<div class="wbpg"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pw+'" height="'+ph+'" viewBox="'+bb.x+' '+cuts[i]+' '+w+' '+Hp+'">'
+      +'<rect x="'+bb.x+'" y="'+cuts[i]+'" width="'+w+'" height="'+Hp+'" fill="'+S.bg+'"/>'
+      +'<use href="#WBPG" xlink:href="#WBPG"/></svg></div>');
+  }
+  const html='<!doctype html><html><head><meta charset="utf-8"><style>'
+    +'@page{size:'+pw+'px '+ph+'px;margin:0}'
+    +'html,body{margin:0;padding:0;background:'+S.bg+'}'
+    +'.wbpg{width:'+pw+'px;height:'+ph+'px;overflow:hidden;break-after:page;page-break-after:always}'
+    +'.wbpg:last-child{break-after:auto;page-break-after:auto}'
+    +'.wbpg svg{display:block}'
+    +'</style></head><body>'
+    +'<svg width="0" height="0" style="position:absolute;top:0;left:0;width:0;height:0;overflow:hidden" aria-hidden="true"><defs><g id="WBPG">'+got.body+'</g></defs></svg>'
+    +pages.join('')
+    +'</body></html>';
+  return {html:html,pages:n,size:[pw,ph],bb:bb,cuts:cuts,pageH:Hp};
+}
+
+/* ===== 1.4.182：图片版 PDF =====
+   为什么需要它：矢量 PDF 的文件体积与耗时【正比于笔画数】，跟页面大小几乎无关。
+   实测同一块板（5438 笔、9 张图）：
+     · 矢量：SVG 91.5MB → PDF 29.8MB、176 秒（printToPDF 在排那些路径）；
+     · 图片 ×2：3.4MB、2.6 秒。
+   差了 9 倍体积、60 倍时间 —— 对"发出去给人看"的场合，图片版才是常用的那个。
+   做法：每页单独渲染成位图（复用屏幕同一条绘制管线，所见即所得），一页一张 <img>
+   塞进 @page；分页切点与矢量版完全一致（pdfPagePlan）。
+   目标宽度是【像素】不是倍率：pw 只是打印尺寸，屏幕上放大后清不清楚只看位图有多少像素。 */
+function pdfRasterScale(plan,res){
+  /* 1.4.183：与 PNG 同一个口径 ——「长边像素」，0 = 页面原始比例（1 倍）。
+     旧版在这里另立了「标准/高清」两档，等于给同一件事（每页放多少像素）配了第二套旋钮，
+     而旁边那根本来就能填数值的分辨率滑杆对 PDF 却是灰的。图片版 PDF 本质就是"每页一张 PNG"，
+     没有理由不能填数值。 */
+  const resN=Math.max(0,Math.min(20000,Math.round(Number(res)||0)));
+  const L=Math.max(1,Math.max(plan.w,plan.Hp));
+  let s=resN>0?resN/L:1;
+  /* 与 renderPNGCanvas 同一套画布上限，先收一次，免得到最后一页才发现被降了分辨率。
+     这里比 2 亿更保守（4000 万像素 ≈ 160MB RGBA/页）：几十页要连续渲染，
+     单页顶到 2 亿很容易在低配机上被系统直接干掉。4000 万像素对 A4 打印已 ≈600dpi。 */
+  const capA=Math.sqrt(4.0e7/Math.max(1,plan.w*plan.Hp));
+  s=Math.min(s,capA,16300/Math.max(1,plan.w),16300/Math.max(1,plan.Hp));
+  return Math.max(0.05,s);
+}
+async function buildPDFRasterHTML(range,pageMode,res,onPage){
+  const plan=pdfPagePlan(range,pageMode);
+  const n=plan.n,w=plan.w,Hp=plan.Hp,bb=plan.bb,cuts=plan.cuts,pw=plan.pw,ph=plan.ph;
+  const ss=pdfRasterScale(plan,res);
+  const imgs=[];
+  let pxReal=null;   /* 真实位图尺寸（renderPNGCanvas 会把长边对齐到整像素，可能比算出来的多 1~2px） */
+  for(let i=0;i<n;i++){
+    if(typeof onPage==="function"){try{onPage(i+1,n);}catch(e){}}
+    let cv=null,data="";
+    try{
+      cv=renderPNGCanvas("all",0,{bounds:{x:bb.x,y:cuts[i],w:w,h:Hp},scale:ss,transparent:false});
+      /* q=0.92：再低会在细笔画周围出彩色镶边，再高体积涨得快而肉眼无差 */
+      data=cv.toDataURL("image/jpeg",0.92);
+      if(!pxReal)pxReal=[cv.width,cv.height];
+    }finally{
+      if(cv){try{cv.width=0;cv.height=0;}catch(e){}}   /* 立刻放掉位图，几十页别攒着 */
+    }
+    if(!data||data.length<100)throw new Error("第 "+(i+1)+" 页渲染失败");
+    imgs.push(data);
+    await new Promise(r=>setTimeout(r,0));             /* 让"第 i/n 页"的提示真的刷出来 */
+  }
+  const html='<!doctype html><html><head><meta charset="utf-8"><style>'
+    +'@page{size:'+pw+'px '+ph+'px;margin:0}'
+    +'html,body{margin:0;padding:0;background:'+S.bg+'}'
+    +'.wbpg{width:'+pw+'px;height:'+ph+'px;overflow:hidden;break-after:page;page-break-after:always}'
+    +'.wbpg:last-child{break-after:auto;page-break-after:auto}'
+    +'.wbpg img{display:block;width:'+pw+'px;height:'+ph+'px}'
+    +'</style></head><body>'
+    +imgs.map(function(src){return '<div class="wbpg"><img src="'+src+'" alt=""></div>';}).join('')
+    +'</body></html>';
+  return {html:html,pages:n,size:[pw,ph],bb:bb,cuts:plan.cuts,pageH:Hp,
+    px:pxReal||[Math.round(w*ss),Math.round(Hp*ss)]};
+}
+async function exportPDF(range,pageMode,kind,res){
   if(!window.pdfBridge){
     toast("网页版不支持导出 PDF，请用桌面版或安卓版");
     return;
   }
-  let svg="";
-  try{ svg=buildSVG({print:true}); }catch(e){ toast("PDF 导出失败："+((e&&e.message)||e)); return; }
-  if(!svg||svg.indexOf("<svg")<0){ toast("这块白板还没有可导出的内容"); return; }
-  /* 尺寸从 SVG 头里取（buildSVG 一定写 width/height）；取不到就退回 1600×900 */
-  const m=/<svg[^>]*?\bwidth="([\d.]+)"[^>]*?\bheight="([\d.]+)"/.exec(svg);
-  let w=m?Math.round(Number(m[1])):1600, h=m?Math.round(Number(m[2])):900;
-  if(!(w>0)||!(h>0)){ w=1600; h=900; }
-  /* @page 用 px：printToPDF 的 preferCSSPageSize 会照它出页（CSS px = 1/96 in） */
-  const html="<!doctype html><html><head><meta charset=\"utf-8\"><style>"
-    +"@page{size:"+w+"px "+h+"px;margin:0}"
-    +"html,body{margin:0;padding:0;background:#fff}"
-    +"svg{display:block;width:"+w+"px;height:"+h+"px}"
-    +"</style></head><body>"+svg+"</body></html>";
+  const missImg=await awaitExportImages(3000);
+  const raster=(kind==="raster");
+  let html="",pages=1,rpx=null;
+  try{
+    if(raster){
+      const g=await buildPDFRasterHTML(range,pageMode,res,function(i,n){try{toast("正在生成 PDF… "+i+"/"+n);}catch(e){}});
+      html=g.html;pages=g.pages;rpx=g.px;
+    }else if(pageMode==="a4"){
+      const g=buildPDFPagesHTML(range,pageMode);
+      if(!g){ toast("这块白板还没有可导出的内容"); return; }
+      html=g.html;pages=g.pages;
+      if(pages>1||(S.objs||[]).length>1200)toast("矢量版内容较多，可能要等一会儿…");
+    }else{
+      const svg=buildSVG({print:true,range:range});
+      if(!svg||svg.indexOf("<svg")<0){ toast("这块白板还没有可导出的内容"); return; }
+      /* 尺寸从 SVG 头里取（buildSVG 一定写 width/height）；取不到就退回 1600×900 */
+      const m=/<svg[^>]*?\bwidth="([\d.]+)"[^>]*?\bheight="([\d.]+)"/.exec(svg);
+      let w=m?Math.round(Number(m[1])):1600, h=m?Math.round(Number(m[2])):900;
+      if(!(w>0)||!(h>0)){ w=1600; h=900; }
+      /* @page 用 px：printToPDF 的 preferCSSPageSize 会照它出页（CSS px = 1/96 in） */
+      html="<!doctype html><html><head><meta charset=\"utf-8\"><style>"
+        +"@page{size:"+w+"px "+h+"px;margin:0}"
+        +"html,body{margin:0;padding:0;background:#fff}"
+        +"svg{display:block;width:"+w+"px;height:"+h+"px}"
+        +"</style></head><body>"+svg+"</body></html>";
+      if((S.objs||[]).length>1200)toast("矢量版内容较多，可能要等一会儿…");
+    }
+  }catch(e){ toast("PDF 导出失败："+((e&&e.message)||e)); return; }
   const nm=wbSafeName(S.boardName,"白板")+".pdf";
   toast("正在生成 PDF…");
   let r=null;
   try{ r=await window.pdfBridge.export(html,nm); }catch(e){ r={error:String((e&&e.message)||e)}; }
-  if(r&&r.ok)toast("已导出 PDF（矢量，可直接打印/发送）");
+  const mb=(r&&r.ok&&r.bytes)?(r.bytes/1048576).toFixed(1)+"MB":"";
+  /* 1.4.183：图片版把「每页实际多少像素」说出来 —— 分辨率填超了会被单页像素上限收，
+     不说的话用户只会觉得"我填了 8000 怎么还是糊"。 */
+  let pxTxt="";
+  if(r&&r.ok&&raster&&rpx){
+    pxTxt="，每页 "+rpx[0]+"×"+rpx[1]+"px";
+    const ask=Math.max(0,Math.min(20000,Math.round(Number(res)||0)));
+    if(ask>0&&Math.max(rpx[0],rpx[1])<ask*0.98)pxTxt+="（受单页上限收窄）";
+  }
+  if(r&&r.ok)toast("已导出 PDF（"+(pages>1?pages+" 页，":"")+(raster?"图片版":"矢量")+pxTxt+(mb?" "+mb:"")+"）"+(missImg?"；有 "+missImg+" 张图片还没加载好，已跳过":""));
   else if(r&&r.canceled)toast("已取消导出");
   else toast("PDF 导出失败："+((r&&r.error)||"未知错误"));
 }
@@ -26917,8 +28097,8 @@ function pasteClipAtWorld(cx,cy){
       const o=JSON.parse(JSON.stringify(src));o.z=Date.now()+Math.random();
       if(o.type==="image"){o.dataUrl=o.dataUrl||(o.img&&o.img.src);ensureImg(o);}
       if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(o,dx,dy);}
-      else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(ch,dx,dy);}else{ch.x+=dx;ch.y+=dy;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=dx;ch.m[5]+=dy;syncSvgBox(ch);}}});}
-      else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;}}
+      else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(ch,dx,dy);}else{ch.x+=dx;ch.y+=dy;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=dx;ch.m[5]+=dy;syncSvgBox(ch);}shiftEraseMask(ch,dx,dy);}});}
+      else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;}shiftEraseMask(o,dx,dy);}
       S.objs.push(o);
     });
   });
@@ -26972,7 +28152,7 @@ $("#ctx-menu").addEventListener("click",e=>{
         const o=cloneOneForClip(c);o.z=Date.now()+Math.random();
         if(o.type==="image"){o.dataUrl=o.dataUrl||o.img.src;ensureImg(o);}
         if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(o,30,30);}
-        else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(ch,30,30);}else{ch.x+=30;ch.y+=30;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=30;ch.m[5]+=30;syncSvgBox(ch);}}});}
+        else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(ch,30,30);}else{ch.x+=30;ch.y+=30;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=30;ch.m[5]+=30;syncSvgBox(ch);}shiftEraseMask(ch,30,30);}});}
         else{o.x+=30;o.y+=30;}
         S.objs.push(o);
       });
@@ -27140,6 +28320,8 @@ function closeAllMenus(e){
     const _r=$("#settings-rail");
     if(_r&&_r.classList.contains("show")){ _r.classList.remove("show"); try{ $("#btn-gal-settings").classList.remove("on"); }catch(e2){} }
   }
+  /* 1.4.189：分类取色弹层 —— 点它的触发点（行首色点）时先别关，开关交给点击处理 */
+  if(!e.target.closest("#cat-color-pop")&&!e.target.closest("#cat-list")){$("#cat-color-pop").classList.remove("show");}
   if(!e.target.closest("#lasso-tb")&&!e.target.closest("#lasso-pal")){$("#lasso-pal").classList.remove("show");}
   if(!e.target.closest("#align-menu")&&!e.target.closest("#ltb-align")){$("#align-menu").classList.remove("show");}
   if(!e.target.closest("#pop-add")&&!e.target.closest("#t-add")){$("#pop-add").classList.remove("show");}
@@ -27155,9 +28337,24 @@ function closeAllMenus(e){
   if(!e.target.closest("#pop-shapes")&&!e.target.closest("#t-shape")&&!(inAdd&&e.target.closest("[data-a=\"shape\"]"))){$("#pop-shapes").classList.remove("show");}
   if(!e.target.closest("#pop-sticker")&&!(inAdd&&e.target.closest("[data-a=\"sticker\"]"))){$("#pop-sticker").classList.remove("show");}
   if(!e.target.closest("#pop-templates")&&!(inAdd&&e.target.closest("[data-a=\"templates\"]"))){$("#pop-templates").classList.remove("show");}
+  if(!e.target.closest("#pop-lasso")&&!e.target.closest("#t-lasso")){$("#pop-lasso").classList.remove("show");}
 }
 document.addEventListener("pointerdown",closeAllMenus);
 document.addEventListener("mousedown",closeAllMenus);
+/* 1.4.184：面板开着时点到面板外 —— 这一下只负责关面板。
+   旧顺序：pointerdown 先落到 holder（dragMode="draw" 起笔），再冒泡到 document 才关面板，
+   于是"关色板"和"画板上多一笔"是同一次点击的两个后果（用户报的原话）。
+   在 document 的捕获阶段截住：目标不是面板/触发钮/工具栏时直接咽掉，画布收不到这一下。 */
+document.addEventListener("pointerdown",e=>{
+  const pop=$("#pop-ink");
+  if(!pop||!pop.classList.contains("show"))return;
+  const t=e.target;
+  if(!t||typeof t.closest!=="function")return;
+  if(t.closest("#pop-ink")||t.closest("#t-pen")||t.closest("#toolbar"))return;
+  if(e.cancelable)e.preventDefault();
+  e.stopPropagation();
+  closeAllMenus(e);
+},true);
 
 /* ---------- 顶部按钮 ---------- */
 $("#btn-back").onclick=()=>{goList();};
@@ -27430,9 +28627,29 @@ $("#ltb-cut").addEventListener("click",()=>{
   S.sel=[];hideSelBox();hideLassoTB();
   draw();toast("已剪切 "+S.clip.length+" 个对象");
 });
+/* 1.4.193：删除选中对象（顶层直接删；组内子元素从父组移除；组空了删组）。
+   Delete 键与套索浮动栏共用这一份 —— 以前浮动栏只按 indexOf 删顶层，
+   选中"组内子元素"时静默失败（点了没反应，也不报错）。 */
+function removeSelObjs(list){
+  (list||[]).forEach(o=>{
+    const i=S.objs.indexOf(o);
+    if(i>=0){S.objs.splice(i,1);return;}
+    for(let j=S.objs.length-1;j>=0;j--){
+      const g=S.objs[j];
+      if(g.type==="group"&&g.children){
+        const k=g.children.indexOf(o);
+        if(k>=0){g.children.splice(k,1);break;}
+      }
+    }
+  });
+  S.objs.forEach((o,idx)=>{if(o.type==="group"&&o.children&&!o.children.length)S.objs.splice(idx,1);});
+}
 $("#ltb-del").addEventListener("click",()=>{
   if(!S.sel.length)return;
-  commit(()=>{S.sel.forEach(o=>{const i=S.objs.indexOf(o);if(i>=0)S.objs.splice(i,1);});});
+  /* 1.4.193：锁定对象不可删（见 Delete 键分支注释） */
+  const delList=S.sel.filter(o=>o&&!o.locked);
+  if(!delList.length){toast("选中的对象已锁定（右键可解锁）");return;}
+  commit(()=>{removeSelObjs(delList);});
   S.sel=[];hideSelBox();hideLassoTB();
   draw();toast("已删除");
 });
@@ -27455,6 +28672,7 @@ function applyToolbarPos(){
   const pop=$("#pop-ink");
   pop.classList.remove("pop-b","pop-t","pop-l");
   pop.classList.add(S.tbPos==="bottom"?"pop-b":(S.tbPos==="top"?"pop-t":"pop-l"));
+  try{placeInkPop();}catch(e){}   /* 1.4.185：面板开着时跟着新的方位重新贴一次 */
   const item=document.querySelector('#settings-rail .sr-item[data-sr="tbpos"]');
   if(item)item.textContent="工具栏位置："+(S.tbPos==="bottom"?"底部":(S.tbPos==="top"?"顶部":"左侧"));
 }
@@ -27684,7 +28902,7 @@ document.querySelectorAll("#toolbar .pen-chip").forEach(b=>{
   b.addEventListener("click",()=>{
     const wasOn=b.classList.contains("on");   /* 必须在 applyPenChip 之前读：它会重刷 on 类 */
     applyPenChip(b);
-    if(wasOn)openInkPop(b.dataset.hl?"hl":"pen");   /* 荧光笔面板与笔面板是两套色盘 */
+    if(wasOn)openInkPop(b.dataset.hl?"hl":"pen",b);   /* 荧光笔面板与笔面板是两套色盘；锚点=被点的那支笔 */
   });
 });
 /* 笔面板行显示：墨迹箭头=笔/荧光笔模式；橡皮粗细=无极滑条（文档一.6：移除固定档位改无极） */
@@ -27696,10 +28914,61 @@ function updateInkRows(){
 /* #t-hl 已并入左侧笔条统一处理（见 applyPenChip），这里不再单独绑定，否则单击就会弹面板 */
 $("#t-eraser").onclick=()=>setTool("eraser");
 $("#t-ruler").onclick=()=>setTool("ruler");
-$("#t-lasso").onclick=()=>setTool("lasso");
+/* 1.4.186：用户纠正了入口手势 ——
+   「我已经选中它了，那我就只需要按一次，就可以选择了。」
+   所以：**没选中时点一下 = 选中套索**（不弹，不打断"我要用套索"的动作）；
+         **已经选中时点一下 = 开/收手势选择**（矩形 / 自由 / 自动）。
+   双击仍然可用，但不再是唯一入口（第一下选中、第二下弹开，效果同样成立）。 */
+$("#t-lasso").onclick=e=>{
+  if(S.tool==="lasso"){toggleLassoModePop(e.currentTarget);return;}
+  setTool("lasso");
+};
+$("#t-lasso").addEventListener("dblclick",e=>{
+  e.preventDefault();e.stopPropagation();
+  /* 双击时上面两下 click 已经把面板点开了；这里只兜底（外加"只收到 dblclick"的环境），
+     不 toggle —— 否则 开→关→开 抖一下。 */
+  if(S.tool!=="lasso")setTool("lasso");
+  const p=$("#pop-lasso");
+  if(p&&!p.classList.contains("show"))openLassoModePop(e.currentTarget);
+});
 $("#t-note").onclick=()=>setTool("note");
 $("#t-text").onclick=()=>setTool("text");
 $("#t-image").onclick=()=>openImagePicker();
+/* ===== 1.4.185：套索手势选择（用户：判定太奇怪，干脆让我自己选并记住） =====
+   矩形 = 拖出去就是框（老手势）；自由 = 随手画一圈、自动闭合；自动 = 保留 1.4.184 的形状判断。 */
+function lassoModeName(m){return m==="rect"?"矩形套索":(m==="free"?"自由套索":"自动判断");}
+function renderLassoMode(){
+  const cur=S.lassoMode||"auto";
+  document.querySelectorAll("#pop-lasso .lm").forEach(el=>{
+    const on=el.dataset.m===cur;
+    el.classList.toggle("on",on);
+    el.setAttribute("aria-checked",on?"true":"false");
+  });
+}
+function openLassoModePop(btn){
+  const p=$("#pop-lasso");if(!p)return;
+  document.querySelectorAll(".pop").forEach(x=>{if(x!==p)x.classList.remove("show");});
+  p.classList.add("show");
+  renderLassoMode();
+  placePopNear(btn||$("#t-lasso"),p);
+}
+/* 同一个按钮既开又关：面板开着时再点一下 = 收起（不用去点空白） */
+function toggleLassoModePop(btn){
+  const p=$("#pop-lasso");if(!p)return;
+  if(p.classList.contains("show")){p.classList.remove("show");return;}
+  openLassoModePop(btn);
+}
+document.querySelectorAll("#pop-lasso .lm").forEach(el=>{
+  el.addEventListener("click",()=>{
+    const m=el.dataset.m;
+    S.lassoMode=(m==="rect"||m==="free")?m:"auto";
+    try{savePenPrefs();}catch(e){}
+    renderLassoMode();
+    $("#pop-lasso").classList.remove("show");
+    toast("套索手势："+lassoModeName(S.lassoMode));
+  });
+});
+
 /* 弹层定位：工具栏贴左时弹到按钮右侧，贴底时弹到上方（官方也是贴着工具栏弹） */
 function placePopNear(btn,pop){
   /* 弹层原挂在 #page-canvas 里，而该元素带 transform（页面切换动画的 translateX(0)），
@@ -27717,14 +28986,10 @@ function placePopNear(btn,pop){
   x=Math.max(8,Math.min(window.innerWidth-w-8,x));
   y=Math.max(8,Math.min(window.innerHeight-h-8,y));
   pop.style.left=x+"px";pop.style.top=y+"px";
-  /* 祖先只要带 transform（页面切换动画结束时留下 translateX(0) 也算），
-     fixed 就会相对那个祖先定位，坐标整体偏一截 —— 按实际落点做一次反向校正。 */
-  const rr=pop.getBoundingClientRect();
-  const dx=x-rr.left,dy=y-rr.top;
-  if(Math.abs(dx)>0.5||Math.abs(dy)>0.5){
-    pop.style.left=(x+dx)+"px";
-    pop.style.top=(y+dy)+"px";
-  }
+  /* 1.4.185：这里原来还有一道"按实际落点反向校正"（为了抵消祖先 transform 对 fixed 的影响）。
+     但函数开头已经把它挪到 body 顶层了，不存在带 transform 的祖先 —— 那道校正现在只剩副作用：
+     它是在**入场动画进行中**量的 rect，动画带 scale(.94)/translate，量出来偏 8px，
+     于是面板最终停在离按钮 5px 的地方（该是 10px）。直接去掉。 */
   /* 1.4.80：给浮层一个"从按钮那一侧长出来"的缩放原点。
      不带这一步时所有次级面板都从自身中心鼓起 —— 面板越大越像"凭空亮了一下"，
      而不是"从按键里滑出来"。原点只影响 scale（浮层缩放走的是独立的 scale 属性，
@@ -28093,6 +29358,9 @@ function calcBarApply(){
 S.fsOn=false;
 function fsPaint(on){
   S.fsOn=!!on;
+  /* 1.4.184：把全屏态落到根元素上，给 CSS 一个统一开关（拖窗带在这里让位，见 .c-drag 上方）。
+     必须在下面的 `if(!btn)return` 之前 —— 全屏按钮偶尔还没建好，不能因此漏掉状态。 */
+  try{document.documentElement.classList.toggle("wb-fs",!!on);}catch(e){}
   const btn=$("#fs-btn");if(!btn)return;
   btn.classList.toggle("on",!!on);
   const gl=btn.querySelector(".fgi");
@@ -28239,7 +29507,7 @@ document.querySelectorAll("#ink-tools .ink-tool").forEach(b=>{
     else if(t==="eraser"){
       /* 橡皮：setTool 会收起面板，但面板里的"橡皮粗细/模式"正是橡皮唯一的调节入口 ——
          收起来就永远调不到（旧注释里"橡皮粗细滑条从未渲染"的根因）。这里切完工具再把面板放回来。 */
-      setTool("eraser");expandInkUI();
+      setTool("eraser");expandInkUI();placeInkPop($("#t-eraser"));
     }
     else setTool(t);
   });
@@ -28276,7 +29544,11 @@ document.querySelectorAll("#pop-add .add-item").forEach(it=>{
     else if(a==="templates"){const p=$("#pop-templates");const on=!p.classList.contains("show");p.classList.toggle("show");if(on)placePopNear(it,p);}
     else if(a==="laser")setTool("laser");
     else if(a==="shapePen"){
-      S.autoShape=true;S.autoText=false;setTool("pen");
+      /* 1.4.189：必须传 skipInk。不传的话 setTool 会弹笔色板，而 1.4.184 的
+         "面板开着时点到面板外只负责关面板"（document 捕获阶段 stopPropagation）
+         会把用户接下来在画布上的**第一笔整个咽掉** —— 用户报的"形状笔也是一样的 bug"
+         就是这一笔：画了一笔，什么也没有。形状笔是显式选择，不需要再问颜色。 */
+      S.autoShape=true;S.autoText=false;setTool("pen",true);
       /* 1.4.74：选中形状笔就把官方引擎的进程先起好（实测每个 ~31MB）。
          从"选工具"到"画完一笔"通常有几百毫秒以上，正好盖住 366ms 的进程启动；
          第一次真需要引擎时它已经在等 stdin 了（240ms）。 */
@@ -28499,7 +29771,17 @@ function cropBoxShow(){
   cropBox={x:r.x,y:r.y,w:r.w,h:r.h};
 }
 function cropBoxHide(){$("#crop-box").classList.remove("show");cropBox=null;cropDrag=null;}
-$("#exp-manual").onclick=()=>{$("#modal-export").classList.remove("show");cropBoxShow();};
+$("#exp-manual").onclick=()=>{
+  $("#modal-export").classList.remove("show");
+  /* 1.4.180：先把整块板装进视口，再画裁切框。
+     旧写法直接 cropBoxShow()：框按当前视图换算。10% 缩放下，一块 11325 高的板
+     框高仍有 1132 CSS px > 视口高度 —— 框的下边缘落在屏幕外，鼠标拖不到，
+     用户只能框住屏幕里那一段，导出自然「下半截没了」。
+     fitView 的 0.9 系数保证框（含 8 个手柄）完整落在视口内。 */
+  S.expCrop=boundsAll();
+  try{ fitView(); }catch(e){}
+  cropBoxShow();
+};
 $("#crop-cancel").onclick=()=>{cropBoxHide();openExport();};
 $("#crop-apply").onclick=()=>{
   if(!cropBox)return;
@@ -28540,8 +29822,27 @@ document.addEventListener("pointermove",e=>{
   }
   cropBox={x,y,w,h};
   const cb=$("#crop-box");cb.style.left=x+"px";cb.style.top=y+"px";cb.style.width=w+"px";cb.style.height=h+"px";
+  /* 1.4.180：拖动即写回世界坐标 —— 之后任何一次重算（重新打开导出框、切格式、
+     重进裁切）都不会把用户刚框的范围丢掉。以前只在 crop-apply 时才换算一次。 */
+  try{
+    const wa=screenToWorld({x:x,y:y}),wc=screenToWorld({x:x+w,y:y+h});
+    S.expCrop={x:wa.x,y:wa.y,w:Math.max(1,wc.x-wa.x),h:Math.max(1,wc.y-wa.y)};
+    expCropHint();
+  }catch(e){}
 });
 document.addEventListener("pointerup",()=>{cropDrag=null;});
+/* 1.4.180：裁切框是【屏幕坐标】，视图一变框就和内容错位。
+   所以裁切期间冻结画布的滚轮缩放与点击（框外点击也不再落到画布上画东西/平移）。
+   要缩放看清细节：右键或 Esc 取消裁切，缩放后再重新点「手动裁切」。 */
+document.addEventListener("wheel",e=>{
+  if(!cropBox)return;
+  e.preventDefault();e.stopPropagation();
+},{capture:true,passive:false});
+document.addEventListener("pointerdown",e=>{
+  if(!cropBox)return;
+  if(e.target&&e.target.closest&&e.target.closest("#crop-box"))return;
+  e.preventDefault();e.stopPropagation();
+},true);
 /* 导出弹窗统一入口。
    老问题：S.expCrop 只在"重置"和返回列表时清空，而打开弹窗时不刷新提示 ——
    做过一次自动裁切后，之后每次导出（含 SVG/PDF）都被静默裁掉，提示却还写"默认不裁切"。
@@ -28565,16 +29866,52 @@ $("#exp-fmt").onchange=()=>{
   /* 1.4.58：「分享到微信」只对 PNG 有意义（剪贴板放的是位图），其它格式置灰 */
   const wc=$("#exp-wechat");
   if(wc){const off=v!=="png";wc.disabled=off;wc.style.opacity=off?"0.45":"";}
+  /* 1.4.181：两个新选项各有归属 —— PDF 页面只对 PDF 有意义，透明背景只对 PNG 有意义
+     （SVG/PDF 的底色是文档结构的一部分，透明要另做一套，不在本轮范围） */
+  const pgRow=$("#exp-pdfpg-row");if(pgRow)pgRow.style.display=(v==="pdf")?"":"none";
+  /* 1.4.182：PDF 走出来的是位图还是矢量 */
+  const pkRow=$("#exp-pdfkind-row");if(pkRow)pkRow.style.display=(v==="pdf")?"":"none";
+  const pkSel=$("#exp-pdfkind");
+  const pdfVector=(v==="pdf"&&!!pkSel&&pkSel.value==="vector");
+  const alRow=$("#exp-alpha-row");if(alRow)alRow.style.display=(v==="png")?"":"none";
+  /* 1.4.183：分辨率对 PNG / 图片版 PDF 都生效（两者都是位图，都按"长边像素"算）；
+     只有 SVG 和矢量版 PDF 是真的没有分辨率这回事，才置灰。 */
+  const noRes=(v==="svg")||pdfVector;
+  ["#exp-res","#exp-res-num"].forEach(sel=>{
+    const el=document.querySelector(sel);if(!el)return;
+    if(noRes){el.disabled=true;el.style.opacity="0.45";}
+    else if(!wb){el.disabled=false;el.style.opacity="";}
+  });
+  const rh=$("#exp-res-hint");
+  if(rh)rh.textContent=noRes
+    ?(v==="pdf"?"矢量版里装的是内容本身，放大到多少都清晰，与分辨率无关，这个数值不生效。"
+                :"SVG 是矢量图，与分辨率无关，这个数值不生效。")
+    :((v==="pdf")
+       ?"每页图片长边的像素（每页各渲染一张图：越大越清楚、文件越大；一般 3000~4000 就够）；0 = 页面原始比例。"
+       :"数值是导出图片长边的像素，0 = 按原始比例。设得太大时会自动降到画得出来的最大值，并提示实际用了多少。");
   const hint=$("#exp-crop-hint");
-  if(hint)hint.textContent=wb?"白板文件保存的是整块板的内容（含可编辑墨迹/图片/形状），与软件内部保存格式一致；导入后可继续编辑。":"默认不裁切，导出完整画布；裁切范围与分辨率设置同时生效。";
+  if(hint)hint.textContent=wb
+    ?"白板文件保存的是整块板的内容（含可编辑墨迹/图片/形状），与软件内部保存格式一致；导入后可继续编辑。"
+    :(noRes?"默认不裁切，导出完整画布；裁切范围同时生效。"
+           :"默认不裁切，导出完整画布；裁切范围与分辨率设置同时生效。");
 };
+/* 切换「PDF 内容」时重跑一遍格式联动，否则清晰度那行不会跟着出现/消失 */
+{
+  const pk=$("#exp-pdfkind");
+  if(pk)pk.onchange=()=>{const f=$("#exp-fmt");if(f&&typeof f.onchange==="function"){try{f.onchange();}catch(e){}}};
+}
 $("#exp-go").onclick=()=>{
   const fmt=$("#exp-fmt").value,range=$("#exp-range").value,res=clampRes($("#exp-res-num").value);
   $("#modal-export").classList.remove("show");
   if(fmt==="wb"){exportBoardFile();return;}
-  if(fmt==="pdf"){exportPDF();return;}
-  if(fmt==="svg")exportSVG();
-  else exportPNG(range,res);
+  if(fmt==="pdf"){
+    exportPDF(range,($("#exp-pdfpg")||{}).value||"a4",
+      ($("#exp-pdfkind")||{}).value||"raster",
+      res);
+    return;
+  }
+  if(fmt==="svg")exportSVG(range);
+  else exportPNG(range,res,{transparent:!!($("#exp-alpha")&&$("#exp-alpha").checked)});
 };
 /* ===== 1.4.58：分享到微信（用户要求「不保存到本地，直接跳到微信分享界面」）=====
    Windows 没有"把内存里的图交给别的程序分享面板"的公开接口（UWP Share 契约要求应用
@@ -28592,6 +29929,7 @@ $("#exp-wechat").onclick=async()=>{
     return;
   }
   $("#modal-export").classList.remove("show");
+  const missImg=await awaitExportImages(3000);
   let c=null;
   try{ c=renderPNGCanvas(range,res); }catch(e){ toast("生成图片失败："+(e&&e.message||e)); return; }
   if(S._expClamped)toast("分辨率已按画布上限调整为 "+Math.max(c.width,c.height)+"px");
@@ -28736,8 +30074,8 @@ document.addEventListener("keydown",e=>{
     let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
     S.clip.forEach(c=>{const bb=objBounds(c);minX=Math.min(minX,bb.x);minY=Math.min(minY,bb.y);maxX=Math.max(maxX,bb.x+bb.w);maxY=Math.max(maxY,bb.y+bb.h);});
     const dx=cx.x-(minX+(maxX-minX)/2),dy=cx.y-(minY+(maxY-minY)/2);
-    commit(()=>{S.clip.forEach(c=>{const o=cloneOneForClip(c);o.z=Date.now()+Math.random();if(o.type==="image"){o.dataUrl=o.dataUrl||o.img.src;ensureImg(o);}if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(o,dx,dy);}else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="image"){ch.dataUrl=ch.dataUrl||(ch.img&&ch.img.src);ensureImg(ch);}if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(ch,dx,dy);}else{ch.x+=dx;ch.y+=dy;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=dx;ch.m[5]+=dy;syncSvgBox(ch);}}});}else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;syncSvgBox(o);}}S.objs.push(o);});});draw();}
-  else if(hkIs("edit.dup",e)){e.preventDefault();if(S.sel.length){const dup=cloneObjsForClip(S.sel);commit(()=>{dup.forEach(c=>{const o=cloneOneForClip(c);o.z=Date.now()+Math.random();if(o.type==="image"){o.dataUrl=o.dataUrl||o.img.src;ensureImg(o);}if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(o,30,30);}else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="image"){ch.dataUrl=ch.dataUrl||(ch.img&&ch.img.src);ensureImg(ch);}if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(ch,30,30);}else{ch.x+=30;ch.y+=30;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=30;ch.m[5]+=30;syncSvgBox(ch);}}});}else{o.x+=30;o.y+=30;if(o.type==="svgpath"&&o.m){o.m[4]+=30;o.m[5]+=30;syncSvgBox(o);}}S.objs.push(o);});});draw();toast("已复制到旁边");}}
+    commit(()=>{S.clip.forEach(c=>{const o=cloneOneForClip(c);o.z=Date.now()+Math.random();if(o.type==="image"){o.dataUrl=o.dataUrl||o.img.src;ensureImg(o);}if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(o,dx,dy);}else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="image"){ch.dataUrl=ch.dataUrl||(ch.img&&ch.img.src);ensureImg(ch);}if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+dx,y:q.y+dy}));shiftEraseMask(ch,dx,dy);}else{ch.x+=dx;ch.y+=dy;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=dx;ch.m[5]+=dy;syncSvgBox(ch);}shiftEraseMask(ch,dx,dy);}});}else{o.x+=dx;o.y+=dy;if(o.type==="svgpath"&&o.m){o.m[4]+=dx;o.m[5]+=dy;syncSvgBox(o);}shiftEraseMask(o,dx,dy);}S.objs.push(o);});});draw();}
+  else if(hkIs("edit.dup",e)){e.preventDefault();if(S.sel.length){const dup=cloneObjsForClip(S.sel);commit(()=>{dup.forEach(c=>{const o=cloneOneForClip(c);o.z=Date.now()+Math.random();if(o.type==="image"){o.dataUrl=o.dataUrl||o.img.src;ensureImg(o);}if(o.type==="stroke"){o.points=o.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(o,30,30);}else if(o.type==="group"){o.children.forEach(ch=>{if(ch.type==="image"){ch.dataUrl=ch.dataUrl||(ch.img&&ch.img.src);ensureImg(ch);}if(ch.type==="stroke"){ch.points=ch.points.map(q=>({x:q.x+30,y:q.y+30}));shiftEraseMask(ch,30,30);}else{ch.x+=30;ch.y+=30;if(ch.type==="svgpath"&&ch.m){ch.m[4]+=30;ch.m[5]+=30;syncSvgBox(ch);}shiftEraseMask(ch,30,30);}});}else{o.x+=30;o.y+=30;if(o.type==="svgpath"&&o.m){o.m[4]+=30;o.m[5]+=30;syncSvgBox(o);}shiftEraseMask(o,30,30);}S.objs.push(o);});});draw();toast("已复制到旁边");}}
   else if(hkIs("file.open",e)){e.preventDefault();$("#hidden-open").click();}
   /* 只认"纯 Shift+O"：旧写法不排除 Ctrl，Ctrl+Shift+O 会变成形状识别；而 Ctrl+O 分支只匹配小写 o */
   else if(hkIs("ink.shape",e)){if(S.inkToShapeOn){e.preventDefault();inkToShape();}}
@@ -28749,27 +30087,21 @@ document.addEventListener("keydown",e=>{
   else if(hkIs("ink.arrow",e)){e.preventDefault();setInkArrow(S.inkArrow==="single"?"off":"single");toast("墨迹箭头："+(S.inkArrow==="single"?"单箭头":"关"));}
   else if(hkIs("edit.del",e)||hkIs("edit.del2",e)){
     if(S.page==="canvas"&&S.sel.length){e.preventDefault();
+      /* 1.4.193：锁定对象不可删（与拖动/擦除一致）。
+         旧实现里 Ctrl+A 全选会把锁定对象也放进 S.sel，再按 Delete 就一起删掉了 ——
+         "锁定"等于白锁。分组内的锁定子元素同样跳过。 */
+      const delList=S.sel.filter(o=>o&&!o.locked);
+      if(!delList.length){toast("选中的对象已锁定（右键可解锁）");return;}
       /* 删除前关闭可能挂在该对象上的文本/便签编辑（否则便签被删后颜色条残留） */
       if(S.textEdit)closeTextEdit();
       /* 1.4.39：记下删除前的顶层列表，交给 markDirtyFrom 算出"这次删掉了哪一块"。
          组内子元素被删时，父组对象是【原地改】的（children splice），浅拷贝拿不到旧样子
          → 那种情况直接放弃局部重画（nested），退回整帧，不要在这里赌。 */
       const prevDel=S.objs.slice();
-      const nestedDel=S.sel.some(o=>S.objs.indexOf(o)<0);
+      const nestedDel=delList.some(o=>S.objs.indexOf(o)<0);
       commit(()=>{
-      /* 顶层对象直接删；组内局部选中的子元素从其父组移除，组空则删组 */
-      S.sel.forEach(o=>{
-        const i=S.objs.indexOf(o);
-        if(i>=0){S.objs.splice(i,1);return;}
-        for(let j=S.objs.length-1;j>=0;j--){
-          const g=S.objs[j];
-          if(g.type==="group"&&g.children){
-            const k=g.children.indexOf(o);
-            if(k>=0){g.children.splice(k,1);break;}
-          }
-        }
-      });
-      S.objs.forEach((o,idx)=>{if(o.type==="group"&&o.children&&!o.children.length)S.objs.splice(idx,1);});
+      /* 删除体与浮动栏共用（见 removeSelObjs） */
+      removeSelObjs(delList);
     });
       if(!nestedDel)markDirtyFrom(prevDel);
       S.sel=[];hideSelBox();draw();}
@@ -28786,6 +30118,9 @@ document.addEventListener("keydown",e=>{
       else mb.classList.remove("show");
       return;
     }
+    /* 1.4.184：笔色面板开着时 Esc 直接收。以前 Esc 对它是空的（既不关面板也不退全屏，
+       因为下面那条全屏分支专门排除了 .pop.show）—— 用户只能去点空白。 */
+    if($("#pop-ink")&&$("#pop-ink").classList.contains("show")){e.preventDefault();closePop();return;}
     /* 1.4.70：全屏时 Esc 先退全屏（游戏软件的直觉），但只在没有任何弹层占着 Esc 的时候 ——
        右键菜单 / 各类 .pop / 裁剪框的"取消"语义优先，抢掉它们会让用户按 Esc 关不掉弹窗。 */
     if(S.fsOn&&!document.querySelector(".pop.show")&&!document.querySelector(".menu.show")&&!$("#crop-box").classList.contains("show")){
@@ -28842,8 +30177,8 @@ document.addEventListener("keydown",e=>{
     else if(hkIs("edit.selall",e)){e.preventDefault();S.sel=S.objs.slice();draw();updateSelBox();toast("已全选 "+S.sel.length+" 个对象");}
     else if(hkIs("edit.front",e)){e.preventDefault();if(S.sel.length){commit(()=>{const z=Math.max(...S.objs.map(o=>o.z||0))+1;S.sel.forEach(o=>o.z=z);});draw();}}
     else if(hkIs("edit.back",e)){e.preventDefault();if(S.sel.length){commit(()=>{const z=Math.min(...S.objs.map(o=>o.z||0))-1;S.sel.forEach(o=>o.z=z);});draw();}}
-    else if(hkIs("sel.rotL",e)){e.preventDefault();if(S.sel.length){commit(()=>{S.sel.forEach(o=>{if(o.locked)return;if(o.type==="group"){const b=objBounds(o),cx=b.x+b.w/2,cy=b.y+b.h/2;o.children.forEach(c=>{if(c.type==="stroke")c.points.forEach(q=>{const dx=q.x-cx,dy=q.y-cy;q.x=cx+dy;q.y=cy-dx;delete c.bx;delete c.by;});else{const dx=c.x-cx,dy=c.y-cy;c.x=cx+dy;c.y=cy-dx;}});}else{o.rotation=((o.rotation||0)+Math.PI/12)%(Math.PI*2);}});});draw();updateSelBox();}}
-    else if(hkIs("sel.rotR",e)){e.preventDefault();if(S.sel.length){commit(()=>{S.sel.forEach(o=>{if(o.locked)return;if(o.type==="group"){const b=objBounds(o),cx=b.x+b.w/2,cy=b.y+b.h/2;o.children.forEach(c=>{if(c.type==="stroke")c.points.forEach(q=>{const dx=q.x-cx,dy=q.y-cy;q.x=cx-dy;q.y=cy+dx;delete c.bx;delete c.by;});else{const dx=c.x-cx,dy=c.y-cy;c.x=cx-dy;c.y=cy+dx;}});}else{o.rotation=((o.rotation||0)+Math.PI/12)%(Math.PI*2);}});});draw();updateSelBox();}}
+    else if(hkIs("sel.rotL",e)){e.preventDefault();if(S.sel.length){commit(()=>{S.sel.forEach(o=>{if(o.locked)return;if(o.type==="group"){const b=objBounds(o),cx=b.x+b.w/2,cy=b.y+b.h/2;o.children.forEach(c=>{if(c.type==="stroke")c.points.forEach(q=>{const dx=q.x-cx,dy=q.y-cy;q.x=cx+dy;q.y=cy-dx;delete c.bx;delete c.by;});else{const dx=c.x-cx,dy=c.y-cy;c.x=cx+dy;c.y=cy-dx;}rotateEraseMask(c,-Math.PI/2,cx,cy);});   /* 1.4.193：子对象的擦除缺口跟着一起转 */}else{o.rotation=((o.rotation||0)+Math.PI/12)%(Math.PI*2);}});});draw();updateSelBox();}}
+    else if(hkIs("sel.rotR",e)){e.preventDefault();if(S.sel.length){commit(()=>{S.sel.forEach(o=>{if(o.locked)return;if(o.type==="group"){const b=objBounds(o),cx=b.x+b.w/2,cy=b.y+b.h/2;o.children.forEach(c=>{if(c.type==="stroke")c.points.forEach(q=>{const dx=q.x-cx,dy=q.y-cy;q.x=cx-dy;q.y=cy+dx;delete c.bx;delete c.by;});else{const dx=c.x-cx,dy=c.y-cy;c.x=cx-dy;c.y=cy+dx;}rotateEraseMask(c,Math.PI/2,cx,cy);});   /* 1.4.193：同上 */}else{o.rotation=((o.rotation||0)+Math.PI/12)%(Math.PI*2);}});});draw();updateSelBox();}}
     else if(hkIs("sel.big",e)||hkIs("sel.small",e)){
       e.preventDefault();
       const _big=hkIs("sel.big",e);
@@ -28969,7 +30304,10 @@ window.addEventListener("blur",()=>{if(S._tempSrc==="pen")tempEraserOff("pen");t
 try{hkRenderList();}catch(e){}
 loadBoards();
 try{catLoad();catSync();}catch(e){}
-setTool("pen");
+/* 1.4.185：启动只定工具，不弹色板 —— 旧版这里没传 skipInk，等于每次启动都调一次
+   openInkPop。以前面板留在 #page-canvas 里被画廊遮着，看不出来；现在它挪到 body 顶层，
+   一启动就浮在画廊左上角，还会把"进入画板后的第一下点击"咽掉（关面板那一下）。 */
+setTool("pen",true);
 renderBoards();
 goList();
 /* 1.4.47：把 GPU 过渡层的"一次性成本"提前付掉（见 wbglx.warm 的注释）。

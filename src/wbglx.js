@@ -104,6 +104,31 @@ const wbglx=(function(){
      过渡帧里重建 = 88~208ms 同步卡顿，宁可先少画一圈。 */
   let idleNow=false;
   let maskCache=null;            /* 遮罩胶囊的 CPU 副本（只给 dbgMask 取证用） */
+/* ===== 1.4.187：丢笔画自检（用户报「大板丢笔画」） =====
+   —— 为什么要有这一层 ——
+   稳态实测（600 笔大板，0.32× / 1.0×，_tmp-inkloss.js）：2D 主画布 0 条丢，
+   GL 层 0 条「整条不见」（另有 8 条是亚像素笔宽，邻域最大暗度也只有 30 上下）。
+   也就是说常规路径下这两层都对；但只要哪次真的漏了，用户看到的就是「少了一条线」，
+   而且过一会儿又可能被某次重建补回来 —— 这正是他形容的「丢笔画，GL 层切换之类」。
+   所以不再只靠成因排查，加一道直接看结果的哨兵：
+     · build/append 时给每条笔迹留一个「必然被墨覆盖」的采样点（点列 38%/62% 处，
+       已在视口内、颜色与底色差 >60、无擦除遮罩）；
+     · 只在「空闲预热」或「真的静止」的那一次 render 里读回这些点（运动中不读，
+       readPixels 是同步点）；
+     · 读数与底色几乎一致 ⇒ 这一层把该笔漏了 ⇒ show() 立刻回滚，主画布顶上
+       （主画布是精确、完整的；宁可换一次层，也不许少内容）。
+   冷却 1.6s：失败后不每帧重试（那会每帧一次 render + 一次 readPixels）。 */
+let inkChk=null, inkMiss=0, inkMissAt=0, inkZero=0;
+  /* ===== 1.4.188：自检的"三不"（用户问：会不会更卡、会不会一会糊一会糊）=====
+     · 不占可见帧：读数从 `render()` 里搬出来，改成延迟 140ms 的空闲任务
+       （readPixels 是 GPU→CPU 同步点，64 点最坏 14ms，绝不能压在上屏那一帧上）；
+     · 不冤枉这一层：GL 读到「没墨」之后回头问一次主画布 —— 只有【2D 画得出、
+       GL 画不出】才是这一层漏了。被白色填充形状盖住、被擦除洞吃掉、两边都没画
+       的，一律不算（旧版只跟底色比，会把"盖住"当成"漏画"，白闪一下）；
+     · 不同一份几何反复上屏：证伪过的 geoRev 记下来，重建之前不许再 show。
+       否则一处真缺陷会变成「每 1.6s 闪一次」；同一问题累计 3 次 ⇒ 整场让位。 */
+  let inkChkT=0, inkMissRev=-1, inkBadHit=0, inkYieldUntil=0, inkYieldN=0, inkChkRuns=0, inkBoth=0;
+  let inkMissObjs=[], inkBadCnt=new WeakMap();
 
   /* ---------- 小工具 ---------- */
   function hex(c){
@@ -176,6 +201,14 @@ const wbglx=(function(){
     if(gl&&gl.isContextLost&&gl.isContextLost()){onCtxLost();return note("ctx-lost");}
     if(!cv||!cv.width)return note("no-canvas");
     if(S.glx===false||S.glxOff)return note("user-off");
+    /* 1.4.187：上一次自检发现「这一层漏了笔」→ 冷却期内一律让位（不每帧重试）。
+       inkZero（段生成失败）不是视图相关的，直接一直让位到几何重建。 */
+    if(inkZero>0)return note("ink-zero");
+    if(performance.now()<inkYieldUntil)return note("ink-yield");  /* 同一问题反复出现：先歇 60s，再犯就整场让位 */
+    if(inkMiss>0&&performance.now()-inkMissAt<1600)return note("ink-miss");
+    /* 1.4.188：这份几何已经被证明会漏笔（且没有重建）→ 不许再上屏。
+       少了这一句，一处补不好的缺陷会变成"每 1.6s 硬切一次"的闪烁。 */
+    if(inkMissRev>=0&&geoRev>=0&&inkMissRev===geoRev)return note("ink-bad-geo");
     const os=S.objs||[];
     for(let i=0;i<os.length;i++){
       const o=os[i];
@@ -613,8 +646,182 @@ const wbglx=(function(){
     return [x0,y0,x1,y1];
   }
 
+  /* 2D 能不能画出这一条（判据与 drawStroke 同源：points>=2 且 wbInk.cached 有段） */
+  function canDraw2D(o){
+    try{
+      if(!o||!o.points||o.points.length<2)return false;
+      const ol=wbInk.cached(o);
+      return !!(ol&&ol.segs&&ol.segs.length);
+    }catch(e){return false;}
+  }
+  /* 真的静止 —— 与主画布 glxStill() 的口径一致：没有书写、没有拖动、
+     没有缩放过渡、没有分带、没有合成器位移。只有这时读回像素才有意义。 */
+  function stillNow(){
+    try{
+      if(typeof S!=="object"||!S)return false;
+      if(S.drawing)return false;
+      if(typeof dragMode!=="undefined"&&dragMode)return false;
+      if(typeof _zoomPending!=="undefined"&&_zoomPending)return false;
+      if(typeof _band!=="undefined"&&_band)return false;
+      if(typeof _zPrev!=="undefined"&&_zPrev)return false;
+      return true;
+    }catch(e){return false;}
+  }
+  /* 采样点：每条笔迹一个，最多 64 条（均匀抽样）。点必须落在视口内，
+     否则 readPixels 读到边框外，会把「在屏外」误判成「漏画」。 */
+  function collectChecks(){
+    inkChk=null;
+    const os=(typeof S==="object"&&S&&S.objs)||[];
+    const bg=hex(S.bg||"#ffffff");
+    const dpr=DPR||1, k=(S.zoom||1)*dpr;
+    const Wg=W||(cv?cv.width:0), Hg=H||(cv?cv.height:0);
+    if(!Wg||!Hg)return;
+    const cand=[];
+    for(let i=0;i<os.length;i++){
+      const o=os[i];
+      if(!o||o.type!=="stroke")continue;
+      /* 带擦除遮罩：采样点可能正落在洞里 —— 那是「该没墨」，不是漏画 */
+      if(o.eraseMask&&o.eraseMask.length)continue;
+      const pts=o.points;
+      if(!pts||pts.length<2)continue;
+      if(o.opacity!=null&&o.opacity<0.35)continue;     /* 几乎透明的笔，看不见是正常的 */
+      const col=hex(o.color||"#1f1f1f");
+      const dc=Math.max(Math.abs(col[0]-bg[0]),Math.abs(col[1]-bg[1]),Math.abs(col[2]-bg[2]));
+      if(dc<0.235)continue;                           /* 与底色差 <60/255：看不见是正常的 */
+      cand.push(o);
+    }
+    if(!cand.length)return;
+    /* ⚠ 1.4.188：先挑「此刻真的在屏上」的，再均匀抽样。
+       旧写法是"每 step 条挑一条"，大板上 step 会很大（3000 条 → step=63），
+       挑中的绝大多数在屏外，最后只剩 1~2 个采样点 —— 最该被检的大板反而几乎没覆盖。 */
+    const vis=[];
+    for(let i=0;i<cand.length&&vis.length<800;i++){
+      const o=cand[i];
+      const pts=o.points,n=pts.length;
+      const mx=o.moveX||0,my=o.moveY||0;
+      /* 先试 38% 处，出视口就试 62% 处（两端都在屏外就放弃这一条） */
+      for(const t of [0.38,0.62]){
+        const q=pts[Math.min(n-1,Math.max(0,Math.floor(n*t)))];
+        const wx=q.x+mx, wy=q.y+my;
+        const sx=wx*k+S.pan.x*dpr, sy=wy*k+S.pan.y*dpr;
+        if(sx<6||sy<6||sx>Wg-6||sy>Hg-6)continue;
+        /* ⚠ 存【世界坐标】：视图变了（zoom/pan）几何不一定重建（视口还在余量框内），
+           采样点却必须按新视图换算 —— 存屏幕坐标会读到过期位置（实测 0.34× 建的点
+           在 1.0× 下 23/23 全判「缺」，全是假阳性）。 */
+        vis.push({wx:wx,wy:wy,o:o});
+        break;
+      }
+    }
+    if(!vis.length)return;
+    const out=[];
+    const step2=Math.max(1,Math.ceil(vis.length/64));
+    for(let i=0;i<vis.length&&out.length<64;i+=step2)out.push(vis[i]);
+    if(out.length)inkChk=out;
+  }
+  /* 读回采样点：与底色差 <8/255 视为「这一层这一点没有墨」。
+     ⚠ 1.4.188：「这一层没墨」≠「漏画」—— 再问一次主画布：
+       2D 那里有墨（5×5 里 ≥3 个像素与底色差 ≥60）才算这一层漏了；
+       两边都没有 ⇒ 不是换层能修的（被白色形状盖住 / 被擦除洞吃掉 / 真的两边都没画），
+       交给主画布自检去补，绝不在这里瞎切层。 */
+  function inkAt2D(sx,sy){
+    try{
+      if(typeof ctx==="undefined"||!ctx||!ctx.getImageData)return -1;
+      const x0=Math.max(0,Math.min(sx-2,W-5)), y0=Math.max(0,Math.min(sy-2,H-5));
+      const d=ctx.getImageData(x0,y0,5,5).data;
+      const bg=hex(S.bg||"#ffffff");
+      const br=bg[0]*255,bgG=bg[1]*255,bb=bg[2]*255;
+      let n=0;
+      for(let i=0;i<d.length;i+=4){
+        const dc=Math.max(Math.abs(d[i]-br),Math.abs(d[i+1]-bgG),Math.abs(d[i+2]-bb));
+        if(dc>=60)n++;                 /* 60/255 = collectChecks 的"看得见"门槛；1px 网格线（~23）过不了这关 */
+      }
+      return n>=3?1:0;
+    }catch(e){return -1;}
+  }
+  function checkInk(){
+    if(!inkChk||!inkChk.length)return -1;
+    const bg=hex(S.bg||"#ffffff");
+    const br=bg[0]*255,bgG=bg[1]*255,bb=bg[2]*255;
+    const px=new Uint8Array(4);
+    const dpr=DPR||1, k=(S.zoom||1)*dpr;
+    let miss=0, both=0;
+    inkMissObjs.length=0;
+    for(let i=0;i<inkChk.length;i++){
+      const q=inkChk[i];
+      const sx=(q.wx*k+S.pan.x*dpr)|0, sy=(q.wy*k+S.pan.y*dpr)|0;
+      if(sx<1||sy<1||sx>=W-1||sy>=H-1)continue;   /* 出视口的点不计（本来就不该有墨） */
+      try{gl.readPixels(sx,H-1-sy,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}catch(e){return -1;}
+      const dc=Math.max(Math.abs(px[0]-br),Math.abs(px[1]-bgG),Math.abs(px[2]-bb));
+      if(dc>=8)continue;                          /* 有墨：这一层是好的 */
+      const c2=inkAt2D(sx,sy);
+      if(c2===1){miss++;if(q.o)inkMissObjs.push(q.o);}   /* 2D 画得出、GL 画不出 ⇒ 这一层漏了 */
+      else if(c2===0)both++;                      /* 两边都没墨 ⇒ 不是切层能修的 */
+    }
+    inkMiss=miss; inkBoth=both;
+    return miss;
+  }
+  /* 主画布这一刻是不是「当前视图的精确画面」—— 只有是，撤掉这一层才不会给用户看糊
+     （规则 23 的窗口：`_zoomPending || _band || _cacheZoom!==S.zoom` 时必须由矢量层顶着）。 */
+  function zoomExact2D(){
+    try{
+      if(typeof _cacheZoom==="undefined")return false;
+      if(typeof _zoomPending!=="undefined"&&_zoomPending)return false;
+      if(typeof _band!=="undefined"&&_band)return false;
+      if(typeof _zPrev!=="undefined"&&_zPrev)return false;
+      return Math.abs((+_cacheZoom||0)-(S.zoom||1))<1e-6;
+    }catch(e){return false;}
+  }
+  /* 1.4.188：读数搬出 render 的可见帧 —— readPixels 是 GPU→CPU 同步点（64 点最坏 14ms），
+     压在上屏那一帧上就是"抬笔/停手时掉一帧"。这里延到 140ms 后的空闲任务里做，
+     一次自检只发生一次，写完就 hide()。 */
+  /* 自检的执行体（产品路径与 recheck 共用）。返回：>=0 = 缺失点数；-1 = 没有采样集/
+     读失败；-2 = 这一刻不该检（在写/在拖/主画布不是精确画面）—— 后者是【保护】，
+     撤层会让用户看到糊。 */
+  function inkSelfCheck(){
+    if(!inkChk||!inkChk.length)return -1;
+    if(!stillNow())return -2;
+    if(!zoomExact2D())return -2;
+    inkChkRuns++;
+    return checkInk();
+  }
+  function scheduleInkCheck(){
+    if(inkChkT||!shown||!inkChk||!inkChk.length)return;
+    inkChkT=setTimeout(()=>{
+      inkChkT=0;
+      if(!shown||!st.init||ctxLost)return;
+      let m=-1;
+      const _ta=performance.now();
+      try{m=inkSelfCheck();}catch(e){m=-1;}
+      st.missMs=+(performance.now()-_ta).toFixed(2);
+      if(m<=0)return;
+      /* 证伪这一份几何：canUse 之后不许它再上屏（否则每 1.6s 闪一次）；
+         撤层用软淡出（主画布底下是完整画面，用户看到的是"笔迹回来"，不是"画面跳一下"）。 */
+      inkMissRev=geoRev;
+      inkMissAt=performance.now();
+      /* 同一个对象被证明两次 → 不是偶发漏画，是这一层根本画不对它 ⇒ 整场让位（2D 出图），
+         这样绝不会出现"每写一笔就淡出一次"。只出现一次的对象按偶发处理，不牵连全板。 */
+      let persist=false;
+      try{
+        for(const bad of inkMissObjs){
+          const c=(inkBadCnt.get(bad)||0)+1;
+          inkBadCnt.set(bad,c);
+          if(c>=2)persist=true;
+        }
+      }catch(e){}
+      if(persist){
+        inkBadHit++;
+        inkYieldN++;
+        /* 第一次「同一对象被抓两次」先歇 60s（可能是重建前后各一次偶发），
+           第二轮再犯才整场让位：宁可退化成纯 2D，也不许反复闪。 */
+        inkYieldUntil = inkYieldN>=2 ? Infinity : (performance.now()+60000);
+      }
+      try{hide(true);}catch(e){}
+    },140);
+  }
+
   function build(){
     const _tb=performance.now();
+    inkZero=0;
     const z=S.zoom||1;
     const halfW=(cvW/z)*GLX_MARGIN*0.5, halfH=(cvH/z)*GLX_MARGIN*0.5;
     const ccx=(-S.pan.x+cvW/2)/z, ccy=(-S.pan.y+cvH/2)/z;
@@ -641,13 +848,16 @@ const wbglx=(function(){
       const hasEm=!!(o.eraseMask&&o.eraseMask.length);
       if(!hasEm){
         const _ts=performance.now();
-        emitSpans(o,plain);
+        const _c0=emitSpans(o,plain);
         _tSpan+=performance.now()-_ts;
+        /* 1.4.187：GL 段生成失败（NaN 点/极端压感…）但 2D 能画 ⇒ 这一层会少一条线，
+           记账让 show() 回滚。2D 也画不出来的不算（那是数据本身的问题）。 */
+        if(!_c0&&canDraw2D(o))inkZero++;
         continue;
       }
       const v0=holed.n/SPAN;
       const c=emitSpans(o,holed);
-      if(!c){holed.n=v0*SPAN;continue;}
+      if(!c){holed.n=v0*SPAN;if(canDraw2D(o))inkZero++;continue;}
       const mk=emitMask(o,mask);
       /* scissor 必须覆盖【整条笔迹】，不能只用洞的 bbox ——
          1.4.47~1.4.49 就是把 scissor 留在洞的 bbox 上直接画笔迹，
@@ -713,6 +923,7 @@ const wbglx=(function(){
     st.imgs=texList.length;
     st.texMs=+(performance.now()-_tt).toFixed(1);
     st.buildMs=+(performance.now()-_tb).toFixed(1);
+    collectChecks();          /* 1.4.187：几何变了，采样点必须跟着重建 */
     return true;
   }
 
@@ -761,7 +972,9 @@ const wbglx=(function(){
       if(!bb)continue;
       const pad=(o.width||3)*1.2+8;
       if(bb[2]+pad<box.x0||bb[3]+pad<box.y0||bb[0]-pad>box.x1||bb[1]-pad>box.y1)continue;
-      emitSpans(o,addP);
+      /* 1.4.187：新笔段生成不出来就退回全量重建（全量里会记 inkZero），
+         不许「追加成功了但这一笔没进去」。 */
+      if(!emitSpans(o,addP))return false;
     }
     const np=addP.n/SPAN;
     if(!np)return false;
@@ -777,6 +990,7 @@ const wbglx=(function(){
     st.appends=(st.appends||0)+1;
     geoRefs=os.slice();
     geoFp=fpAll(os);
+    collectChecks();          /* 1.4.187：新增笔迹也要进采样集 */
     return true;
   }
 
@@ -1191,6 +1405,9 @@ const wbglx=(function(){
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       if(typeof window!=="undefined"&&window.__GLX_SYNC)gl.finish();
+      /* 1.4.188：自检只在【这一帧之后】排一次空闲任务（见 scheduleInkCheck 注释）。
+         ⚠ 绝不能在这里读：readPixels 是同步点，压在上屏那一帧上就是掉一帧。 */
+      if(inkChk&&inkChk.length&&(idleNow||stillNow()))scheduleInkCheck();
     }catch(e){return failInit("render:"+String(e&&e.message||e).slice(0,50));}
     st.ms=+(performance.now()-t0).toFixed(2);
     st.viewZ=S.zoom;st.viewPan=S.pan.x+","+S.pan.y;
@@ -1261,6 +1478,11 @@ const wbglx=(function(){
     }
     /* ⚠ 渲染失败必须【回滚】：上面刚把主画布藏掉了，直接 return false 就是白屏。 */
     if(!render()){hide(false);return false;}
+    /* 1.4.187：自检说这一层漏了笔（或段生成失败却 2D 画得出）→ 回滚到主画布。
+       主画布这一刻是「上一次画完的完整画面」，少内容比 AA 差严重得多。
+       1.4.188：像素读取已搬到 scheduleInkCheck() 的空闲任务里 —— 这里只挡「已知画不出」
+       的 inkZero（几何阶段就能确定，不用等读数）；读数判定的漏画由那次任务负责 hide()。 */
+    if(inkZero>0){inkMissAt=performance.now();hide(false);return false;}
     return true;
   }
   /* ⚠ 撤层只许改 visibility，不许改 display：display:none 会让浏览器丢掉这块
@@ -1268,6 +1490,7 @@ const wbglx=(function(){
   function hide(soft){
     const wasShown=shown;
     shown=false;
+    if(inkChkT){clearTimeout(inkChkT);inkChkT=0;}   /* 1.4.188：层撤了就别再读像素 */
     /* 主画布立刻恢复可见 —— 它底下必须是已经画好的精确画面（调用点都在 draw() 之后
        或让位期间，2D 缓存/主画布都是当前视图）。 */
     try{if(cv)cv.style.visibility="";}catch(e){}
@@ -1337,7 +1560,22 @@ const wbglx=(function(){
     diag(){return {ok:st.ok,init:st.init,why:st.why,ctxLost:ctxLost,segs:st.segs,plain:st.items,holed:st.holed,
                    drawcalls:st.items+st.holed*2,imgs:st.imgs,frames:st.frames,ms:st.ms,
                    lackImg:st.lackImg,shown:shown,msaa:!!msOK,builds:st.builds,appends:st.appends||0,appendMs:st.appendMs||0,buildMs:st.buildMs||0,tSpan:st.tSpan||0,tUp:st.tUp||0,tTotal:st.tTotal||0,texMs:st.texMs||0,pGeo:st.pGeo||0,pRz:st.pRz||0,dbgW:st.dbgW,dbgCvW:st.dbgCvW,dbgWv:st.dbgWv,dbgH:st.dbgH,dbgCvH:st.dbgCvH,rzMs:st.rzMs||0,rzA:st.rzA||0,rzB:st.rzB||0,tDisp:st.tDisp||0,tVis:st.tVis||0,
-                   viewZ:st.viewZ,viewPan:st.viewPan};},
+                   viewZ:st.viewZ,viewPan:st.viewPan,
+                   /* 1.4.187/188：丢笔画自检 */
+                   checks:inkChk?inkChk.length:0,miss:inkMiss,zero:inkZero,missMs:st.missMs||0,
+                   runs:inkChkRuns,both:inkBoth,yield:performance.now()<inkYieldUntil,yieldN:inkYieldN,badHit:inkBadHit,
+                   pt:(function(){try{
+                     const d=DPR||1,k=(S.zoom||1)*d;
+                     for(let i=0;i<(inkChk?inkChk.length:0);i++){
+                       const q=inkChk[i];
+                       const sx=(q.wx*k+S.pan.x*d)|0, sy=(q.wy*k+S.pan.y*d)|0;
+                       /* 采样点存的是世界坐标，视图变了可能出屏（checkInk 会跳过）——
+                          这里同样只报「当前屏幕上真的会被检查」的那个点 */
+                       if(sx<1||sy<1||sx>=W-1||sy>=H-1)continue;
+                       return [sx,sy];
+                     }
+                     return null;
+                   }catch(e){return null;}})()};},
     canUse:canUse,show:show,hide:hide,render:render,invalidate:invalidate,warm:warm,prewarm:prewarm,sizefit:sizefit,
     /* 1.4.171：上下文丢失态的只读出口（探针要断言"丢了以后主画布可见、恢复后能再接管"） */
     ctxLost:function(){return ctxLost;},
@@ -1367,6 +1605,9 @@ const wbglx=(function(){
         return x0<geoBuilt.x0||y0<geoBuilt.y0||x1>geoBuilt.x1||y1>geoBuilt.y1;
       }catch(e){return false;}
     },
+    /* 1.4.187：立刻跑一次丢笔自检（判据/取证用；必须在 render 之后同一任务里调）。 */
+    /* 自检一次（判据专用；产品路径走 scheduleInkCheck 的 140ms 空闲任务）。 */
+    recheck(){try{return inkSelfCheck();}catch(e){return -1;}},
     canLive:canLive,liveSet:liveSet,liveClear:liveClear,
     diagLive(){return {on:liveOn,n:liveN,ms:st.liveMs||0};},
     /* 取证入口（只在调试脚本里用）：stencil 能力 + 每条带洞笔迹的索引/包围盒。

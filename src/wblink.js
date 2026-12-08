@@ -799,6 +799,20 @@ const wbInk=(function(){
      其中 outline+gauss1d+贝塞尔段 占 250ms 以上。几何只取决于 key，
      所以按 key 跨对象复用，撤销/导出直接命中。上限 1500 条，避免无限吃内存。 */
   const _LRU = new Map(), _LRU_MAX = 1500;
+  /* ===== 1.4.193：导出口径与屏幕口径【分池】=====
+     导出（_inkRaw / _inkExpWmin）与屏幕的 wmin 不同 ⇒ cached() 的几何键不同 ⇒
+     同一批笔画在缓存里要存两份。两个后果：
+      ① 3000 笔导出会往 1500 条的池子里灌 3000 条【导出几何】，把屏幕几何整批挤掉
+         —— 导出完回屏 = 整板重算轮廓（实测导出后第一帧 1.2s）；
+      ② 导出命中/新建时会把 o._inkOl/_inkKey 改写成导出几何，而屏幕下一帧的键对不上，
+         会拿"导出宽度下限"的几何先画一帧（宽度略细），再被重算覆盖。
+     现在：导出侧单独一池、且一律不回写对象缓存（对象缓存只代表屏幕口径）。
+     两池上限分开算，互不驱逐；导出池稍大（导出是一次性批处理，留在池里最值钱）。 */
+  const _LRUX = new Map(), _LRUX_MAX = 1200;
+  function _isExpCtx(){
+    return (typeof window !== "undefined") &&
+           (window._inkRaw || (window._inkExpWmin > 0));
+  }
   function cached(o){
     /* 缩放预览：拖手柄期间新坐标挂在 o.newPts 上（松手才写回 points，见 applyResize/pointerup）。
        旧实现只读 o.points → 拖动中墨迹原地不动，只有蓝框和遮罩在变，松手瞬间整条跳变。
@@ -822,11 +836,26 @@ const wbInk=(function(){
               (pts[pts.length-1].x.toFixed(2))+","+(pts[pts.length-1].y.toFixed(2))+"|"+
               (f.pressure?1:0)+"|w"+wq+"t"+f.tip+"|o"+ovKey();
     if(o._inkOl&&o._inkKey===key)return o._inkOl;
-    const hit=_LRU.get(key);
+    /* 导出上下文只查导出池；屏幕上下文只查屏幕池（键本身已含口径，不会串） */
+    const exp=_isExpCtx();
+    const pool=exp?_LRUX:_LRU;
+    const other=exp?_LRU:_LRUX;
+    const pmax=exp?_LRUX_MAX:_LRU_MAX;
+    /* 键里已经编码了口径（wmin 网格 + tip），所以另一个池里同键的几何必然相同：
+       允许【读穿】，但不往对面池写、也不动对面的 LRU 次序。
+       典型收益：SVG 导出（_inkRaw ⇒ wmin=0, tip=1）与高倍屏（wmin=0, tip=1）同键，
+       两边互相复用，不必各算一遍。 */
+    let hit=pool.get(key);
     if(hit){
-      /* 命中：写回对象缓存（后续帧走上面的快路径）+ 提到 LRU 队尾 */
-      o._inkOl=hit;o._inkKey=key;
-      _LRU.delete(key);_LRU.set(key,hit);
+      if(!exp){o._inkOl=hit;o._inkKey=key;}
+      pool.delete(key);pool.set(key,hit);
+      return hit;
+    }
+    hit=other.get(key);
+    if(hit){
+      if(!exp){o._inkOl=hit;o._inkKey=key;}
+      pool.set(key,hit);
+      if(pool.size>pmax){const oldK=pool.keys().next().value;pool.delete(oldK);}
       return hit;
     }
     const ol=outline(pts,{
@@ -837,9 +866,9 @@ const wbInk=(function(){
       taper:f.taper,
       cap:"round"
     });
-    o._inkOl=ol;o._inkKey=key;
-    _LRU.set(key,ol);
-    if(_LRU.size>_LRU_MAX){const oldK=_LRU.keys().next().value;_LRU.delete(oldK);}
+    if(!exp){o._inkOl=ol;o._inkKey=key;}
+    pool.set(key,ol);
+    if(pool.size>pmax){const oldK=pool.keys().next().value;pool.delete(oldK);}
     return ol;
   }
 

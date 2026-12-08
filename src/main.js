@@ -3884,7 +3884,9 @@ ipcMain.handle("cloud-sync", async (evt, payload) => {
     if (payload && Array.isArray(payload.cats) && payload.cats.length) {
       const cats = payload.cats
         .filter((x) => x && typeof x.id === "string" && x.id && typeof x.name === "string")
-        .map((x) => ({ id: String(x.id).slice(0, 40), name: (String(x.name).trim() || "未命名分类").slice(0, 40) }));
+        /* 1.4.189：分类颜色一起上云（老客户端不认这个字段也不受影响，多一个 key 而已） */
+        .map((x) => ({ id: String(x.id).slice(0, 40), name: (String(x.name).trim() || "未命名分类").slice(0, 40),
+          color: /^#[0-9a-f]{6}$/i.test(String(x.color || "")) ? String(x.color).toLowerCase() : "" }));
       const body = JSON.stringify({ app: "zcl-whiteboard", kind: "cloud-cats", version: 1, savedAt: Date.now(), count: cats.length, cats });
       const old = await cloudGet(c, root + "/settings/cats.json");
       let same = false;
@@ -4062,7 +4064,8 @@ ipcMain.handle("cloud-list", async () => {
     cj = await readMan(root + "/settings/cats.json");
   }
   const cats = Array.isArray(cj && cj.cats)
-    ? cj.cats.filter((x) => x && typeof x.id === "string" && x.id && typeof x.name === "string").map((x) => ({ id: x.id, name: x.name }))
+    ? cj.cats.filter((x) => x && typeof x.id === "string" && x.id && typeof x.name === "string")
+      .map((x) => ({ id: x.id, name: x.name, color: /^#[0-9a-f]{6}$/i.test(String(x.color || "")) ? String(x.color).toLowerCase() : "" }))
     : [];
   /* 1.4.137：云端设置一起带回（几 KB）。**只回传、不自动应用** ——
      是否写回本机由用户在面板上点"恢复"决定，理由见 cloud-sync 里的注释。 */
